@@ -32,10 +32,10 @@ export default function AdminUsersPage() {
         page,
         limit: 10,
         search: search || undefined,
-        role: roleFilter || undefined,
-        status: statusFilter || undefined,
+        role: (roleFilter as UserRole) || undefined,
+        status: (statusFilter as UserStatus) || undefined,
       });
-      return res.data;
+      return res;
     },
   });
 
@@ -156,7 +156,7 @@ export default function AdminUsersPage() {
                       <div className="text-xs text-white/40">{u.email}</div>
                     </td>
                     <td className="px-6 py-4 text-white/70">
-                      {u.phoneNumber || '—'}
+                      {u.phone || '—'}
                     </td>
                     <td className="px-6 py-4">
                       <Badge variant={u.role} />

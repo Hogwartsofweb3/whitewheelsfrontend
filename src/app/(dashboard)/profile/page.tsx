@@ -66,7 +66,7 @@ export default function ProfilePage() {
         <div className="grid gap-4 sm:grid-cols-2">
           <Input label="Full Name" value={user.fullName} readOnly className="opacity-90" />
           <Input label="Email Address" value={user.email} readOnly className="opacity-90" />
-          <Input label="Phone Number" value={user.phoneNumber || 'Not specified'} readOnly className="opacity-90" />
+          <Input label="Phone Number" value={user.phone || 'Not specified'} readOnly className="opacity-90" />
           <Input label="Account Role" value={user.role} readOnly className="opacity-90 capitalize" />
         </div>
       </div>

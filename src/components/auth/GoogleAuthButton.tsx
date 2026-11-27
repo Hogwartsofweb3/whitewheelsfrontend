@@ -28,8 +28,8 @@ export function GoogleAuthButton({
         const idToken = (tokenResponse as any).credential || tokenResponse.access_token;
         const res = await googleAuth({ idToken });
         
-        if (res.data) {
-          setAuth(res.data.user, res.data.accessToken);
+        if (res) {
+          setAuth(res.user, res.accessToken);
           toast.success(mode === 'login' ? 'Logged in successfully' : 'Account created successfully');
           if (onSuccessRedirect) {
             onSuccessRedirect();
