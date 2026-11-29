@@ -45,7 +45,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         style={{ background: 'radial-gradient(ellipse at 80% 0%, rgba(255,170,0,0.055), transparent 38%)' }}
       />
       {/* Desktop sidebar */}
-      <div className="fixed left-0 top-0 z-40 hidden h-full lg:block">
+      <div className="fixed left-0 top-0 z-40 hidden h-dvh lg:block">
         <Sidebar />
       </div>
 
@@ -58,7 +58,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             className="fixed inset-0 cursor-default bg-black/70 backdrop-blur-sm"
             onClick={() => setSidebarOpen(false)}
           />
-          <div className="relative z-10 flex flex-col">
+          <div className="relative z-10 flex h-full min-h-0 flex-col">
             <Sidebar onClose={() => setSidebarOpen(false)} />
           </div>
         </div>

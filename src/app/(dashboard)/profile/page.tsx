@@ -141,7 +141,7 @@ export default function ProfilePage() {
 
       <section className="rounded-2xl border border-border bg-surface p-6 sm:p-7">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <div>
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <LockKeyhole size={17} className="text-gold" />
               <h2 className="font-bold text-white">Session security</h2>
@@ -150,16 +150,22 @@ export default function ProfilePage() {
               Sign out of this device or revoke all other active sessions if you think your account may be at risk.
             </p>
           </div>
-          <div className="flex flex-wrap gap-3">
+          <div className="flex shrink-0 flex-nowrap items-center gap-3">
             <Button
               type="button"
               variant="danger"
               isLoading={isLoggingOutAll}
               onClick={handleLogoutAll}
+              className="whitespace-nowrap max-sm:h-9 max-sm:px-3 max-sm:text-xs"
             >
               Sign out everywhere
             </Button>
-            <Button type="button" variant="outline" onClick={logout}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={logout}
+              className="whitespace-nowrap max-sm:h-9 max-sm:px-3 max-sm:text-xs"
+            >
               Sign out
             </Button>
           </div>

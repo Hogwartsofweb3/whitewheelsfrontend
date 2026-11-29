@@ -33,7 +33,7 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
   const exactActiveHref = navItems.find(({ href }) => pathname === href)?.href;
 
   return (
-    <aside className="flex h-full w-[272px] flex-col border-r border-border bg-surface/95 backdrop-blur-xl">
+    <aside className="flex h-dvh min-h-0 w-[272px] flex-col overflow-hidden border-r border-border bg-surface/95 backdrop-blur-xl">
       <div className="flex items-center gap-3 border-b border-border px-6 py-6">
         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold/10 text-gold" aria-hidden="true">
           <CarFront size={22} strokeWidth={1.8} />
@@ -45,7 +45,7 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
       </div>
 
       {/* Nav */}
-      <nav aria-label="Passenger navigation" className="flex-1 space-y-1 px-3 py-6">
+      <nav aria-label="Passenger navigation" className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-6">
         <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-gray-600">Your workspace</p>
         {navItems.map(({ label, href, icon: Icon }) => {
           const active = exactActiveHref
@@ -71,18 +71,18 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
         })}
       </nav>
 
-      <div className="mx-4 mb-4 rounded-2xl border border-gold/15 bg-gradient-to-br from-gold/[0.08] to-transparent p-4">
+      <div className="mx-4 mb-4 shrink-0 rounded-2xl border border-gold/15 bg-gradient-to-br from-gold/[0.08] to-transparent p-4">
         <p className="text-xs font-semibold text-white">Travel, made simpler.</p>
         <p className="mt-1 text-xs leading-5 text-gray-500">Your trips and parcel requests, together in one place.</p>
       </div>
 
-      <div className="flex items-center justify-between border-t border-border px-5 py-3">
+      <div className="flex shrink-0 items-center justify-between border-t border-border px-5 py-3">
         <span className="text-xs font-medium text-gray-500">Appearance</span>
         <ThemeToggle />
       </div>
 
       {user && (
-        <div className="border-t border-border p-4">
+        <div className="shrink-0 border-t border-border p-4">
           <div className="flex items-center gap-3 rounded-xl bg-surface-raised/60 p-3">
             <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gold text-sm font-bold text-black">
               {getInitials(user.fullName)}
