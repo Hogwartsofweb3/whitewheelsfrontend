@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { Car, Package, Calendar, CheckCircle, TrendingUp, ChevronRight } from 'lucide-react';
 import { useAuthStore } from '@/store/auth';
-import { timeGreeting, formatCurrency } from '@/lib/utils';
+import { timeGreeting } from '@/lib/utils';
 import { ROUTES } from '@/lib/constants';
 
 const STAT_CARDS = [

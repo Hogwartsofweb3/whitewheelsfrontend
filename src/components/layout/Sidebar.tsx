@@ -1,15 +1,13 @@
 'use client';
 
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, Calendar, Car, Package, User, Shield, LogOut, Menu } from 'lucide-react';
-import { useState } from 'react';
+import { LayoutDashboard, Calendar, Car, Package, User, Shield, LogOut } from 'lucide-react';
 import { useAuthStore } from '@/store/auth';
 import { useAuth } from '@/hooks/useAuth';
 import { getInitials } from '@/lib/utils';
 import { ROUTES } from '@/lib/constants';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import type { UserRole } from '@/types/user';
 
 const NAV = [
@@ -35,16 +33,16 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
   return (
     <aside className="flex flex-col h-full bg-surface border-r border-border w-64">
       {/* Logo */}
-      <div className="p-6 flex items-center gap-3 border-b border-border">
+      <Link href="/" aria-label="White Wheels home" className="p-6 flex items-center gap-3 border-b border-border">
         <svg width="32" height="32" viewBox="0 0 100 100" fill="none">
-          <rect x="8" y="25" width="18" height="58" rx="3" fill="white" transform="rotate(-8 8 25)" />
-          <rect x="74" y="25" width="18" height="58" rx="3" fill="white" transform="rotate(8 74 25)" />
+          <rect x="8" y="25" width="18" height="58" rx="3" fill="currentColor" transform="rotate(-8 8 25)" />
+          <rect x="74" y="25" width="18" height="58" rx="3" fill="currentColor" transform="rotate(8 74 25)" />
           <path d="M28 20 L50 10 L72 20 L66 28 L50 20 L34 28 Z" fill="#FFAA00" />
           <path d="M28 38 L50 28 L72 38 L66 46 L50 38 L34 46 Z" fill="#FFAA00" />
           <path d="M34 56 L50 46 L66 56 L62 64 L50 56 L38 64 Z" fill="#FFAA00" />
         </svg>
         <span className="text-white font-bold text-lg">White Wheels</span>
-      </div>
+      </Link>
 
       {/* Nav */}
       <nav className="flex-1 py-4 px-3 space-y-1">
@@ -53,13 +51,19 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
           return (
             <Link key={href} href={href} onClick={onClose}
               className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all
-                ${active ? 'bg-gold/15 text-gold border-l-2 border-gold' : 'text-gray-400 hover:text-white hover:bg-surface-light'}`}>
+                ${active ? 'bg-gold/15 text-gold border-l-2 border-gold' : 'text-gray-400 hover:text-white hover:bg-surface-raised'}`}>
               <Icon size={18} />
               {label}
             </Link>
           );
         })}
       </nav>
+
+      {/* Appearance */}
+      <div className="mt-auto flex items-center justify-between px-6 py-3 border-t border-border">
+        <span className="text-gray-500 text-xs font-medium">Appearance</span>
+        <ThemeToggle />
+      </div>
 
       {/* User + logout */}
       {user && (

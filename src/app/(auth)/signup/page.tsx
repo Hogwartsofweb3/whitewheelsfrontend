@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { AuthDivider, GoogleAuthButton } from '@/components/auth/GoogleAuthButton';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -13,11 +14,12 @@ import { ROUTES } from '@/lib/constants';
 
 const schema = z.object({
   fullName: z.string().min(2, 'Name must be at least 2 characters'),
-  email: z.string().email('Enter a valid email'),
-  phone: z.string().regex(/^\+?[1-9]\d{7,14}$/, 'Enter a valid phone number (e.g. +2348012345678)'),
+  email: z.email('Enter a valid email'),
+  // Same E.164 rule as the API: leading + and country code, e.g. +2348012345678.
+  phone: z.string().trim().regex(/^\+[1-9]\d{7,14}$/, 'Enter your number with the country code, e.g. +2348012345678'),
   password: z.string().min(12, 'Password must be at least 12 characters').max(128),
   confirmPassword: z.string(),
-}).refine((d) => d.password === d.confirmPassword, { message: "Passwords don't match", path: ['confirmPassword'] });
+}).refine((d) => d.password === d.confirmPassword, { error: "Passwords don't match", path: ['confirmPassword'] });
 
 type FormData = z.infer<typeof schema>;
 
@@ -44,16 +46,16 @@ export default function SignupPage() {
   return (
     <div className="min-h-screen bg-surface-dark flex items-center justify-center p-6">
       <div className="w-full max-w-md">
-        <div className="flex items-center gap-2 mb-8">
+        <Link href="/" aria-label="White Wheels home" className="flex items-center gap-2 mb-8 w-fit">
           <svg width="36" height="36" viewBox="0 0 100 100" fill="none">
-            <rect x="8" y="25" width="18" height="58" rx="3" fill="white" transform="rotate(-8 8 25)" />
-            <rect x="74" y="25" width="18" height="58" rx="3" fill="white" transform="rotate(8 74 25)" />
+            <rect x="8" y="25" width="18" height="58" rx="3" fill="currentColor" transform="rotate(-8 8 25)" />
+            <rect x="74" y="25" width="18" height="58" rx="3" fill="currentColor" transform="rotate(8 74 25)" />
             <path d="M28 20 L50 10 L72 20 L66 28 L50 20 L34 28 Z" fill="#FFAA00" />
             <path d="M28 38 L50 28 L72 38 L66 46 L50 38 L34 46 Z" fill="#FFAA00" />
             <path d="M34 56 L50 46 L66 56 L62 64 L50 56 L38 64 Z" fill="#FFAA00" />
           </svg>
           <span className="text-white font-bold text-xl">White Wheels</span>
-        </div>
+        </Link>
 
         <h1 className="text-3xl font-black text-white mb-2">Create account</h1>
         <p className="text-gray-400 mb-8">Join White Wheels — your premium transport platform</p>
@@ -99,6 +101,9 @@ export default function SignupPage() {
             {loading ? <span className="w-5 h-5 border-2 border-black/30 border-t-black rounded-full animate-spin" /> : <>Create Account <ChevronRight size={18} /></>}
           </button>
         </form>
+
+        <AuthDivider />
+        <GoogleAuthButton mode="signup" />
 
         <p className="text-center text-gray-500 text-sm mt-8">
           Already have an account?{' '}

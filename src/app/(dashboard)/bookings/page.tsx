@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { Plus, Car, Calendar } from 'lucide-react';
 import { ROUTES } from '@/lib/constants';
 
+// Status chip colours for the booking list, ready for when bookings are loaded from the API.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const STATUS_BADGE: Record<string, string> = {
   pending:    'bg-yellow-400/15 text-yellow-400',
   confirmed:  'bg-blue-400/15 text-blue-400',

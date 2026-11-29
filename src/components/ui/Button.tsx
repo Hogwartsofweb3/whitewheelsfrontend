@@ -21,7 +21,8 @@ const variantClasses: Record<ButtonVariant, string> = {
   ghost:
     'bg-transparent text-white hover:bg-white/10 active:bg-white/15 disabled:text-white/40',
   danger:
-    'bg-red-600 text-white hover:bg-red-500 active:bg-red-700 disabled:bg-red-600/40',
+    // text-[#fff]: `text-white` follows the theme; text on red must always be white.
+    'bg-red-600 text-[#fff] hover:bg-red-500 active:bg-red-700 disabled:bg-red-600/40',
 };
 
 const sizeClasses: Record<ButtonSize, string> = {

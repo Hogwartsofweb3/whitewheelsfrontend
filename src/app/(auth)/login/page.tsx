@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -10,9 +10,11 @@ import toast from 'react-hot-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { extractApiError } from '@/lib/api/client';
 import { ROUTES } from '@/lib/constants';
+import { AuthDivider, GOOGLE_LOGIN_ERRORS, GoogleAuthButton } from '@/components/auth/GoogleAuthButton';
+import { usePlatformStats } from '@/hooks/usePlatformStats';
 
 const schema = z.object({
-  email: z.string().email('Enter a valid email'),
+  email: z.email('Enter a valid email'),
   password: z.string().min(1, 'Password is required'),
 });
 type FormData = z.infer<typeof schema>;
@@ -20,8 +22,8 @@ type FormData = z.infer<typeof schema>;
 function WheelsLogo() {
   return (
     <svg width="48" height="48" viewBox="0 0 100 100" fill="none">
-      <rect x="8" y="25" width="18" height="58" rx="3" fill="white" transform="rotate(-8 8 25)" />
-      <rect x="74" y="25" width="18" height="58" rx="3" fill="white" transform="rotate(8 74 25)" />
+      <rect x="8" y="25" width="18" height="58" rx="3" fill="currentColor" transform="rotate(-8 8 25)" />
+      <rect x="74" y="25" width="18" height="58" rx="3" fill="currentColor" transform="rotate(8 74 25)" />
       <path d="M28 20 L50 10 L72 20 L66 28 L50 20 L34 28 Z" fill="#FFAA00" />
       <path d="M28 38 L50 28 L72 38 L66 46 L50 38 L34 46 Z" fill="#FFAA00" />
       <path d="M34 56 L50 46 L66 56 L62 64 L50 56 L38 64 Z" fill="#FFAA00" />
@@ -31,6 +33,13 @@ function WheelsLogo() {
 
 export default function LoginPage() {
   const { login } = useAuth();
+  const stats = usePlatformStats();
+
+  // The API's Google flow redirects here with ?error=<code> when sign-in fails.
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get('error');
+    if (code) toast.error(GOOGLE_LOGIN_ERRORS[code] ?? GOOGLE_LOGIN_ERRORS.google_failed, { id: 'google-error' });
+  }, []);
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -61,17 +70,23 @@ export default function LoginPage() {
           ))}
           <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 60% 50% at 50% 60%, rgba(255,170,0,0.07) 0%, transparent 70%)' }} />
         </div>
-        <div className="relative z-10 flex items-center gap-3">
+        <Link href={ROUTES.HOME} aria-label="White Wheels home" className="relative z-10 flex items-center gap-3 w-fit">
           <WheelsLogo />
           <span className="text-white font-bold text-2xl">White Wheels</span>
-        </div>
+        </Link>
         <div className="relative z-10">
           <h2 className="text-4xl font-black text-white leading-tight mb-4">Move Together.<br /><span className="text-gold">Arrive Premium.</span></h2>
           <p className="text-gray-400 text-lg">Premium fleet transport for groups and couriers across Southwest Nigeria.</p>
         </div>
         <div className="relative z-10 flex gap-8">
-          {[{ n: '4', l: 'Vehicle Types' }, { n: '30', l: 'Max Passengers' }, { n: '3', l: 'Payment Gateways' }].map(({ n, l }) => (
-            <div key={l}><div className="text-2xl font-black text-gold">{n}</div><div className="text-gray-500 text-xs">{l}</div></div>
+          {stats.map(({ value, suffix, label }) => (
+            <div key={label}>
+              <div className="text-2xl font-black text-gold whitespace-nowrap">
+                {value}
+                {suffix && <span className="ml-1 text-sm font-bold text-gold/80">{suffix}</span>}
+              </div>
+              <div className="text-gray-500 text-xs">{label}</div>
+            </div>
           ))}
         </div>
       </div>
@@ -79,10 +94,10 @@ export default function LoginPage() {
       {/* Right — form */}
       <div className="flex-1 flex items-center justify-center p-6">
         <div className="w-full max-w-md">
-          <div className="lg:hidden flex items-center gap-2 mb-10">
+          <Link href={ROUTES.HOME} aria-label="White Wheels home" className="lg:hidden flex items-center gap-2 mb-10 w-fit">
             <WheelsLogo />
             <span className="text-white font-bold text-xl">White Wheels</span>
-          </div>
+          </Link>
           <h1 className="text-3xl font-black text-white mb-2">Welcome back</h1>
           <p className="text-gray-400 mb-8">Sign in to your account</p>
 
@@ -112,6 +127,9 @@ export default function LoginPage() {
               {loading ? <span className="w-5 h-5 border-2 border-black/30 border-t-black rounded-full animate-spin" /> : <>Sign In <ChevronRight size={18} /></>}
             </button>
           </form>
+
+          <AuthDivider />
+          <GoogleAuthButton mode="login" />
 
           <p className="text-center text-gray-500 text-sm mt-8">
             New to White Wheels?{' '}

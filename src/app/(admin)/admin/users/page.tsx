@@ -10,6 +10,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Skeleton } from '@/components/ui/Skeleton';
 import type { User, UserRole, UserStatus } from '@/types/user';
 import toast from 'react-hot-toast';
+import { extractApiError } from '@/lib/api/client';
 
 export default function AdminUsersPage() {
   const [page, setPage] = useState(1);
@@ -47,8 +48,8 @@ export default function AdminUsersPage() {
       toast.success(`Role updated to ${newRole}`);
       setIsRoleModalOpen(false);
       refetch();
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to update role');
+    } catch (err) {
+      toast.error(extractApiError(err) || 'Failed to update role');
     } finally {
       setIsUpdating(false);
     }
@@ -62,8 +63,8 @@ export default function AdminUsersPage() {
       toast.success(`Status updated to ${newStatus}`);
       setIsStatusModalOpen(false);
       refetch();
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to update status');
+    } catch (err) {
+      toast.error(extractApiError(err) || 'Failed to update status');
     } finally {
       setIsUpdating(false);
     }

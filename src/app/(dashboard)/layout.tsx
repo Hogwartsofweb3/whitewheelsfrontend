@@ -1,11 +1,13 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Menu, X } from 'lucide-react';
+import { Menu } from 'lucide-react';
 import { useAuthStore } from '@/store/auth';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { ROUTES } from '@/lib/constants';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -52,8 +54,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <button onClick={() => setSidebarOpen(true)} className="text-gray-400 hover:text-white">
             <Menu size={24} />
           </button>
-          <span className="text-white font-semibold">White Wheels</span>
-          <div className="w-6" />
+          <Link href="/" aria-label="White Wheels home" className="text-white font-semibold">White Wheels</Link>
+          <ThemeToggle />
         </div>
 
         <main className="flex-1 p-6 lg:p-8">{children}</main>

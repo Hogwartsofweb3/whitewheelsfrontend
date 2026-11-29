@@ -5,9 +5,9 @@ import { motion } from 'framer-motion';
 
 export default function AdminOverviewPage() {
   const stats = [
-    { label: 'Total Fleet Capacity', value: '52 seats', subtext: 'Camry (4) + Hiace (18) + Coaster (30)' },
+    { label: 'Fleet', value: '3 vehicle types', subtext: 'Car (4 seats) · Hiace (14) · Coaster (28)' },
     { label: 'Registered Users', value: 'Active', subtext: 'Manage access and staff roles' },
-    { label: 'Escrow Holdings', value: 'Protected', subtext: 'Anti-fraud courier release' },
+    { label: 'Courier', value: 'Early access', subtext: 'Requests saved; pricing and payment coming soon' },
     { label: 'Operating Region', value: 'Southwest NG', subtext: 'Lagos, Oyo, Ogun, Ondo, Osun, Ekiti' },
   ];
 

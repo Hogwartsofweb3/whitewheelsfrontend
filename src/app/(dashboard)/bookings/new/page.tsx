@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Car, Package, ChevronRight, ChevronLeft, Users, MapPin, Calendar, Check } from 'lucide-react';
@@ -66,9 +65,9 @@ function Step1() {
               </button>
             ))}
           </div>
-          {tripType === 'round_trip' && (
+          {tripType && (
             <p className="text-xs text-gray-400 mt-2 bg-surface border border-border rounded-lg p-3">
-              💡 Round trips are charged 50% upfront, 50% after pickup.
+              💡 Pay in full, or pay a 50% deposit now and the balance 48 hours before pickup. Deposits are available when pickup is more than 48 hours away.
             </p>
           )}
         </motion.div>
@@ -202,11 +201,9 @@ function Step4() {
       </div>
 
       <div className="bg-gold/10 border border-gold/30 rounded-xl p-4 text-sm text-gold">
-        {s.tripType === 'round_trip'
-          ? '💳 50% payment required now. The remaining 50% will be charged after pickup.'
-          : s.bookingType === 'courier'
-          ? '🔒 Full payment captured before pickup and held in escrow until delivery is confirmed.'
-          : '💳 Full payment required before vehicle access is granted.'}
+        {s.bookingType === 'courier'
+          ? '📦 Courier is in early access: requests are saved now, and pricing and payment are coming soon.'
+          : "💳 Pay in full, or pay a 50% deposit now and the balance 48 hours before pickup. If the balance isn't paid by then, the booking is cancelled and the deposit refunded under our cancellation policy."}
       </div>
     </div>
   );

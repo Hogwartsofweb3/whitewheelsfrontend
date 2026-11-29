@@ -4,6 +4,7 @@ import { ReactNode } from 'react';
 import { useAuthStore } from '@/store/auth';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const { user, isAuthenticated, isLoading } = useAuthStore();
@@ -21,7 +22,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   if (isLoading || !isAuthenticated || (user?.role !== 'admin' && user?.role !== 'sub_admin')) {
     return (
-      <div className="flex h-screen items-center justify-center bg-black">
+      <div className="flex h-screen items-center justify-center bg-surface-dark">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-gold border-t-transparent" />
       </div>
     );
@@ -38,6 +39,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             System management, fleet configuration & user permissions
           </h2>
         </div>
+        <ThemeToggle />
       </div>
       {children}
     </div>

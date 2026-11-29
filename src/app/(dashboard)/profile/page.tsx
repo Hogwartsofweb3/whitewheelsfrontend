@@ -20,7 +20,7 @@ export default function ProfilePage() {
       setIsLoggingOutAll(true);
       await logoutAll();
       toast.success('Logged out from all sessions');
-    } catch (err: any) {
+    } catch {
       toast.error('Failed to log out of all sessions');
     } finally {
       setIsLoggingOutAll(false);

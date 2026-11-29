@@ -2,26 +2,104 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --brand-gold: #FFAA00;
-  --brand-black: #0A0A0A;
-  --surface: #111111;
-  --border: #1E1E1E;
+/*
+ * Theme tokens (RGB triples so Tailwind can apply opacity: bg-surface/80).
+ * tailwind.config.ts maps the existing classes to these, so `text-white`,
+ * `bg-surface`, `text-gray-400`, `text-gold`... follow the active theme.
+ * The theme class is set on <html> before paint by the script in layout.tsx.
+ */
+:root,
+html.dark {
+  color-scheme: dark;
+  --bg: 10 10 10;
+  --surface: 17 17 17;
+  --surface-raised: 24 24 24;
+  --border: 30 30 30;
+  --fg: 255 255 255;          /* text-white */
+  --gold: 255 170 0;          /* #FFAA00 */
+  --gray-300: 209 213 219;
+  --gray-400: 156 163 175;
+  --gray-500: 107 114 128;
+  --gray-600: 75 85 99;
+  --gray-700: 55 65 81;
+  /* Vehicle scenes (fleet cards): night skyline */
+  --scene-sky-top: 30 27 21;
+  --scene-sky-bottom: 13 13 13;
+  --scene-city-far: 31 30 28;
+  --scene-city: 40 38 34;
+  --scene-tree: 52 92 66;
+  --scene-ground: 22 22 22;
+  --scene-cloud: 255 255 255;
+  --scene-cloud-a: 0.06;
+  --scene-sun-a: 0.85;
 }
+
+html.light {
+  color-scheme: light;
+  --bg: 247 246 242;          /* warm off-white page */
+  --surface: 255 255 255;
+  --surface-raised: 240 238 232;
+  --border: 226 223 215;
+  --fg: 17 17 17;             /* primary text becomes near-black */
+  --gold: 255 170 0;          /* buttons/fills keep the bright brand gold */
+  --gold-text: 176 112 0;     /* gold TEXT is deepened for contrast on white */
+  --gray-300: 55 65 81;       /* greys flip so contrast is kept */
+  --gray-400: 75 85 99;
+  --gray-500: 107 114 128;
+  --gray-600: 156 163 175;
+  --gray-700: 209 213 219;
+  /* Vehicle scenes: warm gold dusk */
+  --scene-sky-top: 255 214 140;
+  --scene-sky-bottom: 255 243 220;
+  --scene-city-far: 251 220 160;
+  --scene-city: 241 196 122;
+  --scene-tree: 104 160 112;
+  --scene-ground: 64 62 58;
+  --scene-cloud: 255 255 255;
+  --scene-cloud-a: 0.85;
+  --scene-sun-a: 1;
+}
+
+/* Light mode: only gold text gets the deeper shade; bg-gold buttons stay bright. */
+html.light .text-gold,
+html.light .hover\:text-gold:hover,
+html.light .group:hover .group-hover\:text-gold { color: rgb(var(--gold-text)); }
+html.light .text-gold\/80 { color: rgb(var(--gold-text) / 0.8); }
+html.light .text-gold\/40 { color: rgb(var(--gold-text) / 0.4); }
+
+/* Fallback fade when View Transitions are unavailable (added briefly by ThemeToggle). */
+html.theme-fade *,
+html.theme-fade *::before,
+html.theme-fade *::after {
+  transition: background-color 350ms ease, color 350ms ease, border-color 350ms ease, fill 350ms ease !important;
+}
+
+/* The circular reveal is driven from JS; disable the default cross-fade. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+/* To light: the new (light) page grows over the dark one. */
+html[data-theme-transition='to-light']::view-transition-new(root) { z-index: 2; }
+html[data-theme-transition='to-light']::view-transition-old(root) { z-index: 1; }
+/* To dark: the old (light) page stays on top and is absorbed into the button. */
+html[data-theme-transition='to-dark']::view-transition-old(root) { z-index: 2; }
+html[data-theme-transition='to-dark']::view-transition-new(root) { z-index: 1; }
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 
 body {
-  background: #0A0A0A;
-  color: #ffffff;
+  background: rgb(var(--bg));
+  color: rgb(var(--fg));
   font-family: var(--font-inter), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
 ::-webkit-scrollbar { width: 4px; }
-::-webkit-scrollbar-track { background: #111; }
-::-webkit-scrollbar-thumb { background: #FFAA00; border-radius: 2px; }
+::-webkit-scrollbar-track { background: rgb(var(--surface)); }
+::-webkit-scrollbar-thumb { background: rgb(var(--gold)); border-radius: 2px; }
 
 .glow-gold { box-shadow: 0 0 32px rgba(255, 170, 0, 0.25); }
 .glow-gold-sm { box-shadow: 0 0 12px rgba(255, 170, 0, 0.2); }
@@ -39,7 +117,35 @@ body {
 }
 
 .animate-shimmer {
-  background: linear-gradient(90deg, #111 25%, #1E1E1E 50%, #111 75%);
+  background: linear-gradient(90deg, rgb(var(--surface)) 25%, rgb(var(--border)) 50%, rgb(var(--surface)) 75%);
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite;
+}
+
+/* ─── Fleet card scenes: "driving" on hover ─────────────────────────────── */
+.scene-wheel { transform-box: fill-box; transform-origin: center; }
+.scene-road-dash { stroke-dasharray: 16 12; }
+.scene-city, .scene-city-far { transition: transform 1.6s cubic-bezier(0.2, 0.6, 0.2, 1); }
+.scene-speed { opacity: 0; transition: opacity 0.3s ease; }
+.scene-body { transform-box: fill-box; transform-origin: bottom center; }
+
+.group:hover .scene-wheel { animation: scene-spin 0.45s linear infinite; }
+.group:hover .scene-road-dash { animation: scene-road 0.35s linear infinite; }
+.group:hover .scene-city { transform: translateX(-10px); }
+.group:hover .scene-city-far { transform: translateX(-4px); }
+.group:hover .scene-speed { opacity: 0.75; animation: scene-speed 0.5s linear infinite; }
+.group:hover .scene-body { animation: scene-bob 0.32s ease-in-out infinite alternate; }
+
+@keyframes scene-spin { to { transform: rotate(360deg); } }
+@keyframes scene-road { to { stroke-dashoffset: 28; } }      /* road streams backwards */
+@keyframes scene-speed { from { transform: translateX(4px); } to { transform: translateX(-6px); } }
+@keyframes scene-bob { from { transform: translateY(0); } to { transform: translateY(-0.8px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .group:hover .scene-wheel,
+  .group:hover .scene-road-dash,
+  .group:hover .scene-speed,
+  .group:hover .scene-body { animation: none; }
+  .group:hover .scene-city,
+  .group:hover .scene-city-far { transform: none; }
 }

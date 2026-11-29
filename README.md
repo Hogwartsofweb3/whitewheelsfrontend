@@ -17,8 +17,9 @@ The official frontend for **White Wheels** — a modern luxury car marketplace b
 
 ### Prerequisites
 
-- [Node.js 18+](https://nodejs.org/)
-- [pnpm](https://pnpm.io/) (`npm install -g pnpm`)
+- [Node.js 20+](https://nodejs.org/) (npm comes with it)
+
+This project uses **npm**: `package-lock.json` is the lockfile. Don't add a pnpm or yarn lockfile.
 
 ### Setup
 
@@ -40,13 +41,13 @@ The official frontend for **White Wheels** — a modern luxury car marketplace b
 3. **Install dependencies**
 
    ```bash
-   pnpm install
+   npm install
    ```
 
 4. **Start the development server**
 
    ```bash
-   pnpm dev
+   npm run dev
    ```
 
    The app will be available at [http://localhost:3000](http://localhost:3000).
@@ -75,10 +76,11 @@ src/
 
 | Command | Description |
 |---|---|
-| `pnpm dev` | Start development server (Turbopack) |
-| `pnpm build` | Build for production |
-| `pnpm start` | Start production server |
-| `pnpm lint` | Run ESLint |
+| `npm run dev` | Start development server (Turbopack) |
+| `npm run build` | Build for production |
+| `npm start` | Start production server |
+| `npm run lint` | Run ESLint |
+| `npm run typecheck` | Type-check with TypeScript |
 
 ## License
 

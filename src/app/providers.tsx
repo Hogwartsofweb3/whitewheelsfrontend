@@ -2,7 +2,6 @@
 
 import { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { GoogleOAuthProvider } from '@react-oauth/google';
 import { Toaster } from 'react-hot-toast';
 import { useAuthStore } from '@/store/auth';
 import { useEffect, useState } from 'react';
@@ -31,10 +30,8 @@ export function Providers({ children }: { children: ReactNode }) {
       })
   );
 
-  const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '';
-
   return (
-    <GoogleOAuthProvider clientId={googleClientId}>
+    <>
       <QueryClientProvider client={queryClient}>
         <AuthInit>
           {children}
@@ -65,6 +62,6 @@ export function Providers({ children }: { children: ReactNode }) {
           />
         </AuthInit>
       </QueryClientProvider>
-    </GoogleOAuthProvider>
+    </>
   );
 }
