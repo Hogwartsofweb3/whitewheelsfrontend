@@ -77,8 +77,8 @@ export function Sidebar({ onClose, collapsed = false }: { onClose?: () => void; 
       </div>
 
       {user && (
-        <div className={`shrink-0 border-t border-border ${collapsed ? 'p-2' : 'p-4'}`}>
-          <div className={`flex items-center rounded-xl bg-surface-raised/60 ${collapsed ? 'flex-col justify-center gap-1 p-2' : 'gap-3 p-3'}`}>
+        <div className={`shrink-0 border-t border-border ${collapsed ? 'px-2 py-4' : 'p-4'}`}>
+          <div className={`flex items-center rounded-xl ${collapsed ? 'flex-col justify-center gap-3' : 'gap-3 bg-surface-raised/60 p-3'}`}>
             <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gold text-sm font-bold text-black">
               {getInitials(user.fullName)}
               <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-surface bg-emerald-400" />
@@ -92,7 +92,7 @@ export function Sidebar({ onClose, collapsed = false }: { onClose?: () => void; 
               onClick={() => logout()}
               aria-label="Sign out"
               title="Sign out"
-              className="rounded-lg p-2 text-gray-500 transition-colors hover:bg-red-400/10 hover:text-red-400"
+              className={`flex shrink-0 items-center justify-center text-gray-500 transition-colors hover:bg-red-400/10 hover:text-red-400 ${collapsed ? 'h-10 w-10 rounded-xl border border-border hover:border-red-400/30' : 'rounded-lg p-2'}`}
             >
               <LogOut size={17} />
             </button>
