@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Clock, MapPin, Package, Send, Sparkles } from 'lucide-react';
+import { Clock, MapPin, Package, Send } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -136,10 +136,7 @@ export default function CourierPage() {
         <div className="space-y-6">
           {/* What happens now: an honest description of the service today */}
           <div className="rounded-2xl border border-gold/30 bg-gold/5 p-6">
-            <div className="flex items-center gap-2 text-gold">
-              <Sparkles size={18} />
-              <h3 className="font-semibold text-white">Early access</h3>
-            </div>
+            <h3 className="font-semibold text-white">Early access</h3>
             <p className="mt-3 text-sm leading-relaxed text-white/70">
               Courier is new. You can send us your request today; online pricing and payment for parcels are
               being added next.
