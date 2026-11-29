@@ -4,13 +4,20 @@ import { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
 import { useAuthStore } from '@/store/auth';
+import { onSessionEnded, onSessionRefreshed } from '@/lib/api/client';
 import { useEffect, useState } from 'react';
 
 function AuthInit({ children }: { children: ReactNode }) {
   const initAuth = useAuthStore((s) => s.initAuth);
 
   useEffect(() => {
-    initAuth();
+    // Background refreshes keep the user up to date; a dead session clears the UI
+    // (protected layouts then redirect to /login, without a full page reload).
+    onSessionRefreshed((result) =>
+      useAuthStore.setState({ user: result.user, isAuthenticated: true, isLoading: false }),
+    );
+    onSessionEnded(() => useAuthStore.getState().clearAuth());
+    void initAuth();
   }, [initAuth]);
 
   return <>{children}</>;

@@ -1,57 +1,61 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { refreshSession, setSession } from '@/lib/api/client';
+import type { AuthResult } from '@/types/auth';
 import type { User } from '@/types/user';
 
-const TOKEN_KEY = 'ww_access_token';
+/** Old keys from when tokens were kept in localStorage; removed on start-up. */
+const LEGACY_STORAGE_KEYS = ['ww_access_token', 'ww-auth'];
 
 interface AuthState {
   user: User | null;
-  accessToken: string | null;
   isAuthenticated: boolean;
+  /** True until the start-up session check has finished. */
   isLoading: boolean;
 }
 
 interface AuthActions {
-  setAuth: (user: User, token: string) => void;
+  /** After login / signup / Google / refresh: keeps the token in memory and the user in state. */
+  setAuth: (result: AuthResult) => void;
   clearAuth: () => void;
-  setLoading: (v: boolean) => void;
-  initAuth: () => void;
+  /** Restores the session from the httpOnly refresh cookie (call once on app start). */
+  initAuth: () => Promise<void>;
 }
 
-export const useAuthStore = create<AuthState & AuthActions>()(
-  persist(
-    (set) => ({
-      user: null,
-      accessToken: null,
-      isAuthenticated: false,
-      isLoading: true,
+/**
+ * Nothing auth-related is persisted in the browser: the API's httpOnly refresh
+ * cookie is the only thing that survives a reload, and initAuth() turns it back
+ * into a session. A stale or revoked session therefore never shows as logged in.
+ */
+export const useAuthStore = create<AuthState & AuthActions>()((set) => ({
+  user: null,
+  isAuthenticated: false,
+  isLoading: true,
 
-      setAuth: (user, accessToken) => {
-        if (typeof window !== 'undefined') {
-          localStorage.setItem(TOKEN_KEY, accessToken);
-        }
-        set({ user, accessToken, isAuthenticated: true, isLoading: false });
-      },
+  setAuth: (result) => {
+    setSession(result);
+    set({ user: result.user, isAuthenticated: true, isLoading: false });
+  },
 
-      clearAuth: () => {
-        if (typeof window !== 'undefined') {
-          localStorage.removeItem(TOKEN_KEY);
-        }
-        set({ user: null, accessToken: null, isAuthenticated: false, isLoading: false });
-      },
+  clearAuth: () => {
+    setSession(null);
+    set({ user: null, isAuthenticated: false, isLoading: false });
+  },
 
-      setLoading: (isLoading) => set({ isLoading }),
-
-      initAuth: () => {
-        if (typeof window === 'undefined') { set({ isLoading: false }); return; }
-        const token = localStorage.getItem(TOKEN_KEY);
-        if (!token) { set({ isLoading: false }); return; }
-        set((s) => ({ accessToken: token, isAuthenticated: !!s.user, isLoading: false }));
-      },
-    }),
-    {
-      name: 'ww-auth',
-      partialize: (s) => ({ user: s.user, accessToken: s.accessToken, isAuthenticated: s.isAuthenticated }),
+  initAuth: async () => {
+    if (typeof window === 'undefined') return;
+    for (const key of LEGACY_STORAGE_KEYS) {
+      try {
+        localStorage.removeItem(key);
+      } catch {
+        /* storage unavailable */
+      }
     }
-  )
-);
+    // A 401 here just means "not logged in"; refreshSession resolves to null.
+    const result = await refreshSession();
+    set(
+      result
+        ? { user: result.user, isAuthenticated: true, isLoading: false }
+        : { user: null, isAuthenticated: false, isLoading: false },
+    );
+  },
+}));

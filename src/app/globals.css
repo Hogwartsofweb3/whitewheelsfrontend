@@ -149,3 +149,11 @@ body {
   .group:hover .scene-city,
   .group:hover .scene-city-far { transform: none; }
 }
+
+/* ─── 404 page: rolling wheel + streaming road ──────────────────────────── */
+.ww-roll { animation: scene-spin 2.4s linear infinite; transform-origin: center; }
+.ww-road { stroke-dasharray: 36 28; animation: ww-road 0.9s linear infinite; }
+@keyframes ww-road { to { stroke-dashoffset: 64; } }
+@media (prefers-reduced-motion: reduce) {
+  .ww-roll, .ww-road { animation: none; }
+}

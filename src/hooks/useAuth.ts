@@ -14,7 +14,7 @@ export function useAuth() {
 
   const login = useCallback(async (dto: LoginDto) => {
     const result = await authApi.login(dto);
-    setAuth(result.user, result.accessToken);
+    setAuth(result);
     toast.success(`Welcome back, ${result.user.fullName.split(' ')[0]}!`);
     router.push(ROUTES.DASHBOARD);
     return result;
@@ -22,7 +22,7 @@ export function useAuth() {
 
   const signup = useCallback(async (dto: SignupDto) => {
     const result = await authApi.signup(dto);
-    setAuth(result.user, result.accessToken);
+    setAuth(result);
     toast.success('Account created! Welcome to White Wheels.');
     router.push(ROUTES.DASHBOARD);
     return result;
@@ -30,7 +30,7 @@ export function useAuth() {
 
   const googleLogin = useCallback(async (dto: GoogleAuthDto) => {
     const result = await authApi.googleAuth(dto);
-    setAuth(result.user, result.accessToken);
+    setAuth(result);
     toast.success(`Welcome, ${result.user.fullName.split(' ')[0]}!`);
     router.push(ROUTES.DASHBOARD);
     return result;

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { refresh } from '@/lib/api/auth';
+import { refreshSession } from '@/lib/api/client';
 import { useAuthStore } from '@/store/auth';
 
 /** Only same-app paths, so `next` can't send users to another site. */
@@ -26,12 +26,14 @@ export default function AuthCallbackPage() {
     if (started.current) return; // React strict mode runs effects twice; refresh tokens are single-use.
     started.current = true;
     const next = safeNext(new URLSearchParams(window.location.search).get('next'));
-    refresh()
-      .then((result) => {
-        setAuth(result.user, result.accessToken);
-        router.replace(next);
-      })
-      .catch(() => router.replace('/login?error=google_failed'));
+    void refreshSession().then((result) => {
+      if (!result) {
+        router.replace('/login?error=google_failed');
+        return;
+      }
+      setAuth(result);
+      router.replace(next);
+    });
   }, [router, setAuth]);
 
   return (
