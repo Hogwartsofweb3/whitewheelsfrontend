@@ -60,6 +60,28 @@ The White Wheels REST API is hosted at:
 
 Interactive API docs (Swagger UI): [https://white-wheels-backend.onrender.com/docs](https://white-wheels-backend.onrender.com/docs)
 
+## Deployment (Docker)
+
+The `Dockerfile` builds a small production image from Next.js's standalone output.
+It's multi-stage, runs as a non-root user, and has a health check on `/`.
+
+`NEXT_PUBLIC_*` values are compiled into the browser code **at build time**, so pass
+them as build args. Build one image per environment:
+
+```bash
+docker build   --build-arg NEXT_PUBLIC_API_URL=https://white-wheels-backend.onrender.com   --build-arg NEXT_PUBLIC_APP_URL=https://your-frontend-domain   -t white-wheels-web .
+
+docker run -p 3000:3000 white-wheels-web
+```
+
+**On Render:** New → Web Service → this repo → Runtime **Docker**. Add
+`NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_APP_URL` as environment variables; Render
+passes them to the build. Set the health check path to `/`. Changing either value
+needs a redeploy, because the values are baked into the build.
+
+Remember to add the frontend's URL to the backend's `ALLOWED_ORIGINS` (and
+`FRONTEND_URL` for Google sign-in).
+
 ## Project Structure
 
 ```
