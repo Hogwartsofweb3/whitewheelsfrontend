@@ -11,6 +11,7 @@ export const ROUTES = {
   NEW_BOOKING: '/bookings/new',
   COURIER:     '/courier',
   PROFILE:     '/profile',
+  PASSENGERS:  '/profile/passengers',
   ADMIN:       '/admin',
   ADMIN_USERS: '/admin/users',
 } as const;

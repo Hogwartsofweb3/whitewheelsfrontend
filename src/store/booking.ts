@@ -1,14 +1,16 @@
 import { create } from 'zustand';
-import type { BookingType, TripType, VehicleType, Participant } from '@/types/booking';
+import type { BookingType, TripType, Participant } from '@/types/booking';
 
 interface BookingFormState {
   step: number;
   bookingType: BookingType | null;
   tripType: TripType | null;
-  selectedVehicle: VehicleType | null;
+  selectedVehicle: string | null;
   groupSize: number;
   pickupLocation: string;
   dropoffLocation: string;
+  originState: string;
+  destinationState: string;
   pickupDate: string | null;
   dropoffDate: string | null;
   parcelDescription: string;
@@ -32,6 +34,8 @@ const initialState: BookingFormState = {
   groupSize: 1,
   pickupLocation: '',
   dropoffLocation: '',
+  originState: '',
+  destinationState: '',
   pickupDate: null,
   dropoffDate: null,
   parcelDescription: '',

@@ -1,30 +1,41 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { listUsers, changeRole, changeStatus } from '@/lib/api/users';
+import { UserPlus } from 'lucide-react';
+import { listUsers, createUser, changeRole, changeStatus } from '@/lib/api/users';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { useAuthStore } from '@/store/auth';
 import type { User, UserRole, UserStatus } from '@/types/user';
 import toast from 'react-hot-toast';
 import { extractApiError } from '@/lib/api/client';
 
 export default function AdminUsersPage() {
+  const currentUser = useAuthStore((state) => state.user);
+  const isAdmin = currentUser?.role === 'admin';
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
-  // Modals state
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
   const [newRole, setNewRole] = useState<UserRole>('user');
   const [isStatusModalOpen, setIsStatusModalOpen] = useState(false);
   const [newStatus, setNewStatus] = useState<UserStatus>('active');
   const [isUpdating, setIsUpdating] = useState(false);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [newStaff, setNewStaff] = useState({
+    fullName: '',
+    email: '',
+    phone: '',
+    password: '',
+    role: 'staff' as Extract<UserRole, 'admin' | 'sub_admin' | 'staff'>,
+  });
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ['admin-users', page, search, roleFilter, statusFilter],
@@ -70,22 +81,49 @@ export default function AdminUsersPage() {
     }
   };
 
+  const handleCreateStaff = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    try {
+      setIsUpdating(true);
+      const created = await createUser(newStaff);
+      toast.success(`${created.fullName} added as ${created.role.replace('_', ' ')}`);
+      setNewStaff({ fullName: '', email: '', phone: '', password: '', role: 'staff' });
+      setIsCreateModalOpen(false);
+      setPage(1);
+      void refetch();
+    } catch (error) {
+      toast.error(extractApiError(error));
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-white">
-          User & Driver Management
-        </h1>
-        <p className="mt-1 text-sm text-white/50">
-          Supervise user accounts, assign driver designations, and manage staff privileges.
-        </p>
+      <div className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-gold">People & access</p>
+          <h1 className="mt-2 text-2xl font-black tracking-tight text-white sm:text-3xl">
+            User management
+          </h1>
+          <p className="mt-1 text-sm text-gray-400">
+            Review accounts, manage access, and keep staff roles under admin control.
+          </p>
+        </div>
+        {isAdmin && (
+          <Button onClick={() => setIsCreateModalOpen(true)}>
+            <UserPlus size={16} className="mr-2" />
+            Add staff
+          </Button>
+        )}
       </div>
 
       {/* Filter toolbar */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="w-full sm:max-w-xs">
+      <div className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="w-full sm:max-w-sm">
           <Input
             placeholder="Search by name, email..."
+            aria-label="Search users by name or email"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -106,6 +144,7 @@ export default function AdminUsersPage() {
             <option value="">All Roles</option>
             <option value="user">User</option>
             <option value="driver">Driver</option>
+            <option value="staff">Staff</option>
             <option value="sub_admin">Sub Admin</option>
             <option value="admin">Admin</option>
           </select>
@@ -127,67 +166,69 @@ export default function AdminUsersPage() {
       </div>
 
       {/* Table */}
-      <div className="overflow-hidden rounded-2xl border border-border bg-surface">
+      <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-xl shadow-black/10">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm text-white">
-            <thead className="border-b border-border bg-surface-raised text-xs uppercase text-white/50">
+          <table className="w-full min-w-[760px] text-left text-sm text-white">
+            <thead className="border-b border-border bg-surface-raised/70 text-[11px] uppercase tracking-wider text-gray-500">
               <tr>
-                <th className="px-6 py-4">User</th>
-                <th className="px-6 py-4">Phone</th>
-                <th className="px-6 py-4">Role</th>
-                <th className="px-6 py-4">Status</th>
-                <th className="px-6 py-4">Joined</th>
-                <th className="px-6 py-4 text-right">Actions</th>
+                <th className="px-5 py-4">Account</th>
+                <th className="px-5 py-4">Phone</th>
+                <th className="px-5 py-4">Role</th>
+                <th className="px-5 py-4">Status</th>
+                <th className="px-5 py-4">Joined</th>
+                <th className="px-5 py-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {isLoading ? (
                 Array.from({ length: 5 }).map((_, i) => (
-                  <tr key={i}>
-                    <td colSpan={6} className="px-6 py-4">
+                  <tr key={i} className="animate-pulse">
+                    <td colSpan={6} className="px-5 py-4">
                       <Skeleton className="h-6 w-full" />
                     </td>
                   </tr>
                 ))
               ) : data?.items?.length ? (
                 data.items.map((u: User) => (
-                  <tr key={u.id} className="hover:bg-white/[0.02]">
-                    <td className="px-6 py-4">
-                      <div className="font-medium text-white">{u.fullName}</div>
-                      <div className="text-xs text-white/40">{u.email}</div>
+                  <tr key={u.id} className="transition-colors hover:bg-surface-raised/50">
+                    <td className="px-5 py-4">
+                      <div className="font-semibold text-white">{u.fullName}</div>
+                      <div className="mt-0.5 text-xs text-gray-500">{u.email}</div>
                     </td>
-                    <td className="px-6 py-4 text-white/70">
+                    <td className="px-5 py-4 text-gray-400">
                       {u.phone || '—'}
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-5 py-4">
                       <Badge variant={u.role} />
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-5 py-4">
                       <Badge variant={u.status} />
                     </td>
-                    <td className="px-6 py-4 text-xs text-white/50">
-                      {new Date(u.createdAt).toLocaleDateString()}
+                    <td className="px-5 py-4 text-xs text-gray-500">
+                      {new Date(u.createdAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}
                     </td>
-                    <td className="px-6 py-4 text-right space-x-2">
-                      <button
-                        onClick={() => {
-                          setSelectedUser(u);
-                          setNewRole(u.role);
-                          setIsRoleModalOpen(true);
-                        }}
-                        className="text-xs font-semibold text-gold hover:underline"
-                      >
-                        Role
-                      </button>
+                    <td className="space-x-3 px-5 py-4 text-right">
+                      {isAdmin && (
+                        <button
+                          onClick={() => {
+                            setSelectedUser(u);
+                            setNewRole(u.role);
+                            setIsRoleModalOpen(true);
+                          }}
+                          className="text-xs font-semibold text-gold hover:underline"
+                        >
+                          Role
+                        </button>
+                      )}
                       <button
                         onClick={() => {
                           setSelectedUser(u);
                           setNewStatus(u.status);
                           setIsStatusModalOpen(true);
                         }}
-                        className="text-xs font-semibold text-white/60 hover:text-white hover:underline"
+                        className="text-xs font-semibold text-gray-400 hover:text-white hover:underline"
                       >
-                        Status
+                        Access
                       </button>
                     </td>
                   </tr>
@@ -256,10 +297,84 @@ export default function AdminUsersPage() {
           >
             <option value="user">User (Passenger / Client)</option>
             <option value="driver">Driver (Fleet operator / Courier rider)</option>
+            <option value="staff">Staff (Back-office operator)</option>
             <option value="sub_admin">Sub Admin (Support / Fleet dispatcher)</option>
             <option value="admin">Admin (Full administrative privileges)</option>
           </select>
         </div>
+      </Modal>
+
+      <Modal
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        title="Add a staff account"
+        description="Only administrators can create staff accounts and assign their initial role."
+        className="max-w-xl"
+      >
+        <form onSubmit={handleCreateStaff} className="space-y-4">
+          <Input
+            label="Full name"
+            autoComplete="name"
+            required
+            minLength={2}
+            maxLength={100}
+            value={newStaff.fullName}
+            onChange={(event) => setNewStaff({ ...newStaff, fullName: event.target.value })}
+          />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input
+              label="Email"
+              type="email"
+              autoComplete="email"
+              required
+              value={newStaff.email}
+              onChange={(event) => setNewStaff({ ...newStaff, email: event.target.value })}
+            />
+            <Input
+              label="Phone (international format)"
+              type="tel"
+              autoComplete="tel"
+              placeholder="+2348012345678"
+              required
+              value={newStaff.phone}
+              onChange={(event) => setNewStaff({ ...newStaff, phone: event.target.value })}
+            />
+          </div>
+          <Input
+            label="Temporary password"
+            type="password"
+            autoComplete="new-password"
+            minLength={12}
+            maxLength={128}
+            required
+            hint="At least 12 characters. Share it securely with the new staff member."
+            value={newStaff.password}
+            onChange={(event) => setNewStaff({ ...newStaff, password: event.target.value })}
+          />
+          <label className="flex flex-col gap-1.5 text-sm font-medium text-white/80">
+            Initial role
+            <select
+              value={newStaff.role}
+              onChange={(event) => setNewStaff({
+                ...newStaff,
+                role: event.target.value as Extract<UserRole, 'admin' | 'sub_admin' | 'staff'>,
+              })}
+              className="w-full rounded-lg border border-border bg-surface px-4 py-3 text-sm text-white focus:outline-none focus:ring-2 focus:ring-gold"
+            >
+              <option value="staff">Staff — operational access</option>
+              <option value="sub_admin">Sub-admin — support and fleet access</option>
+              <option value="admin">Admin — full access</option>
+            </select>
+          </label>
+          <div className="flex justify-end gap-3 border-t border-border pt-4">
+            <Button type="button" variant="ghost" onClick={() => setIsCreateModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" isLoading={isUpdating}>
+              Create account
+            </Button>
+          </div>
+        </form>
       </Modal>
 
       {/* Status Change Modal */}

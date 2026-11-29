@@ -7,7 +7,17 @@ interface ListParams {
 }
 
 interface CreateUserDto {
-  email: string; password: string; fullName: string; phone: string; role: 'admin' | 'sub_admin';
+  email: string; password: string; fullName: string; phone: string; role: Extract<UserRole, 'admin' | 'sub_admin' | 'staff'>;
+}
+
+export interface UpdateProfileDto {
+  fullName?: string;
+  phone?: string | null;
+}
+
+export async function updateMyProfile(dto: UpdateProfileDto): Promise<User> {
+  const { data } = await apiClient.patch('/api/v1/users/me', dto);
+  return data.data as User;
 }
 
 export async function createUser(dto: CreateUserDto): Promise<User> {

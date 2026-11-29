@@ -1,4 +1,4 @@
-export type UserRole = 'user' | 'driver' | 'sub_admin' | 'admin';
+export type UserRole = 'user' | 'driver' | 'staff' | 'sub_admin' | 'admin';
 export type UserStatus = 'active' | 'suspended' | 'deactivated';
 
 export interface User {

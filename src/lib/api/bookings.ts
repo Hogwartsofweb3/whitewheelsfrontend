@@ -1,19 +1,75 @@
 import { apiClient } from './client';
-import type { Booking, CreateBookingDto } from '@/types/booking';
+import type {
+  AdminBookingDetail,
+  AdminBookingRow,
+  Booking,
+  CreateBookingDto,
+  TripStatus,
+} from '@/types/booking';
 
 export interface BookingsQuery {
   page?: number;
   limit?: number;
-  status?: string;
+  status?: Booking['status'];
+  scope?: 'active' | 'past' | 'drafts';
 }
 
-export async function createBooking(dto: CreateBookingDto) {
-  // Wire to backend endpoint once available (POST /api/v1/bookings)
+export interface AdminBookingsQuery {
+  page?: number;
+  limit?: number;
+  status?: TripStatus;
+  search?: string;
+  sortBy?: 'createdAt' | 'pickupDate' | 'totalAmount' | 'amountPaid' | 'balanceDue';
+  order?: 'asc' | 'desc';
+}
+
+export interface CustomerQuote {
+  totalKobo: number;
+  subtotalKobo: number;
+  adjustmentsKobo: number;
+  serviceFeeKobo: number;
+  taxKobo: number;
+  lineItems: { code: string; label: string; amountKobo: number; unitLabel: string; units: number; vehicles: number }[];
+  lockedUntil: string | null;
+}
+
+export interface CustomerBookingDetail extends Booking {
+  quote: CustomerQuote | null;
+}
+
+export async function listAdminBookings(query: AdminBookingsQuery = {}) {
+  const { data } = await apiClient.get<{
+    data: { items: AdminBookingRow[]; total: number; page: number; limit: number; totalPages: number };
+  }>('/api/v1/admin/bookings', { params: query });
+  return data.data;
+}
+
+export async function getAdminBooking(id: string): Promise<AdminBookingDetail> {
+  const { data } = await apiClient.get<{ data: AdminBookingDetail }>(`/api/v1/admin/bookings/${id}`);
+  return data.data;
+}
+
+export async function createAdminBooking(input: Record<string, unknown>) {
+  const { data } = await apiClient.post(`/api/v1/admin/bookings`, input);
+  return data.data;
+}
+
+export async function updateAdminBooking(id: string, input: Record<string, unknown>) {
+  const { data } = await apiClient.patch(`/api/v1/admin/bookings/${id}`, input);
+  return data.data;
+}
+
+export async function quoteAdminBooking(id: string) {
+  const { data } = await apiClient.post(`/api/v1/admin/bookings/${id}/quote`);
+  return data.data;
+}
+
+export async function createBooking(dto: CreateBookingDto): Promise<Booking> {
   const res = await apiClient.post<{ success: boolean; data: Booking; message: string }>(
     '/api/v1/bookings',
-    dto
+    dto,
   );
-  return res.data;
+  return res.data.data;
 }
 
 export async function listBookings(query?: BookingsQuery) {
@@ -25,15 +81,78 @@ export async function listBookings(query?: BookingsQuery) {
 }
 
 export async function getBooking(id: string) {
-  const res = await apiClient.get<{ success: boolean; data: Booking }>(
-    `/api/v1/bookings/${id}`
+  const { data } = await apiClient.get<{ data: CustomerBookingDetail }>(
+    `/api/v1/bookings/${id}`,
   );
-  return res.data;
+  return data.data;
 }
 
-export async function cancelBooking(id: string) {
+export async function updateBooking(id: string, patch: Partial<CreateBookingDto>) {
+  const { data } = await apiClient.patch<{ data: Booking }>(`/api/v1/bookings/${id}`, patch);
+  return data.data;
+}
+
+export async function quoteBooking(id: string) {
+  const { data } = await apiClient.post<{
+    data: { booking: Booking; quote: CustomerQuote };
+  }>(`/api/v1/bookings/${id}/quote`);
+  return data.data;
+}
+
+export async function rebookBooking(id: string) {
+  const { data } = await apiClient.post<{ data: Booking }>(`/api/v1/bookings/${id}/rebook`);
+  return data.data;
+}
+
+export async function exportAdminBookings(query: AdminBookingsQuery = {}): Promise<Blob> {
+  const { data } = await apiClient.get('/api/v1/admin/bookings/export.csv', {
+    params: query,
+    responseType: 'blob',
+  });
+  return data as Blob;
+}
+
+export async function updateAdminBookingStatus(
+  id: string,
+  payload: { status: 'in_progress' | 'completed' | 'cancelled'; reason: string; refundOverrideKobo?: number },
+) {
+  const { data } = await apiClient.patch(`/api/v1/admin/bookings/${id}/status`, payload);
+  return data.data;
+}
+
+export async function adjustAdminBookingPrice(
+  id: string,
+  payload: { type: 'discount' | 'surcharge' | 'override'; amountKobo: number; kind?: 'toll' | 'fuel' | 'penalty' | 'other'; reason: string },
+) {
+  const { data } = await apiClient.post(`/api/v1/admin/bookings/${id}/price-adjustments`, payload);
+  return data.data;
+}
+
+export async function recordOfflinePayment(
+  id: string,
+  payload: { amountKobo: number; method: 'cash' | 'bank_transfer' | 'pos' | 'other'; externalReference?: string; note?: string },
+) {
+  const { data } = await apiClient.post(`/api/v1/admin/bookings/${id}/offline-payments`, payload);
+  return data.data;
+}
+
+export async function issueAdminRefund(
+  id: string,
+  payload: { amountKobo: number; reason: string },
+) {
+  const { data } = await apiClient.post(`/api/v1/admin/bookings/${id}/refunds`, payload);
+  return data.data;
+}
+
+export async function markRefundProcessed(refundId: string) {
+  const { data } = await apiClient.post(`/api/v1/admin/refunds/${refundId}/mark-processed`);
+  return data.data;
+}
+
+export async function cancelBooking(id: string, reason?: string) {
   const res = await apiClient.patch<{ success: boolean; message: string }>(
-    `/api/v1/bookings/${id}/cancel`
+    `/api/v1/bookings/${id}/cancel`,
+    reason ? { reason } : {},
   );
   return res.data;
 }

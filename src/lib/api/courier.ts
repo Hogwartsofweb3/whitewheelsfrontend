@@ -17,6 +17,10 @@ export interface CourierRequest {
   updatedAt: string;
 }
 
+export interface AdminCourierRequest extends CourierRequest {
+  requestedBy: { id: string; name: string; email: string; phone: string | null } | null;
+}
+
 export interface CreateCourierRequestDto {
   pickupAddress: string;
   dropoffAddress: string;
@@ -34,6 +38,25 @@ export async function createCourierRequest(dto: CreateCourierRequestDto): Promis
 export async function listCourierRequests(): Promise<{ items: CourierRequest[]; total: number }> {
   const { data } = await apiClient.get('/api/v1/courier-requests', { params: { limit: 10 } });
   return data.data as { items: CourierRequest[]; total: number };
+}
+
+export async function listAdminCourierRequests(page = 1, limit = 20): Promise<{
+  items: AdminCourierRequest[];
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}> {
+  const { data } = await apiClient.get('/api/v1/admin/courier-requests', {
+    params: { page, limit },
+  });
+  return data.data as {
+    items: AdminCourierRequest[];
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
 }
 
 /**

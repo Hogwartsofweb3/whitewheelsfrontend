@@ -1,0 +1,372 @@
+'use client';
+
+import Link from 'next/link';
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  CalendarDays,
+  Car,
+  ChevronRight,
+  Clock3,
+  Download,
+  Mail,
+  Phone,
+  Plus,
+  Search,
+  Users,
+} from 'lucide-react';
+import toast from 'react-hot-toast';
+import { Input } from '@/components/ui/Input';
+import { createAdminBooking, exportAdminBookings, listAdminBookings } from '@/lib/api/bookings';
+import { extractApiError } from '@/lib/api/client';
+import { formatCurrency } from '@/lib/utils';
+import type { TripStatus } from '@/types/booking';
+import { listStates } from '@/lib/api/pricing';
+import { listVehicleTypes } from '@/lib/api/vehicle-types';
+
+const STATUSES: { label: string; value: TripStatus | '' }[] = [
+  { label: 'All requests', value: '' },
+  { label: 'Draft requests', value: 'draft' },
+  { label: 'Awaiting payment', value: 'pending_payment' },
+  { label: 'Part-paid', value: 'partially_paid' },
+  { label: 'Confirmed', value: 'confirmed' },
+  { label: 'In progress', value: 'in_progress' },
+  { label: 'Completed', value: 'completed' },
+  { label: 'Cancelled', value: 'cancelled' },
+  { label: 'Expired', value: 'expired' },
+];
+
+const STATUS_STYLES: Record<TripStatus, string> = {
+  draft: 'bg-gray-400/10 text-gray-300',
+  pending_payment: 'bg-yellow-400/10 text-yellow-300',
+  partially_paid: 'bg-orange-400/10 text-orange-300',
+  confirmed: 'bg-blue-400/10 text-blue-300',
+  in_progress: 'bg-gold/10 text-gold',
+  completed: 'bg-green-400/10 text-green-300',
+  cancelled: 'bg-red-400/10 text-red-300',
+  expired: 'bg-gray-400/10 text-gray-400',
+};
+
+function formatDate(value: string | null) {
+  if (!value) return 'Pickup date not set';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Pickup date not set';
+  return new Intl.DateTimeFormat('en-NG', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Africa/Lagos',
+  }).format(date);
+}
+
+export default function AdminBookingsPage() {
+  const queryClient = useQueryClient();
+  const [page, setPage] = useState(1);
+  const [status, setStatus] = useState<TripStatus | ''>('');
+  const [search, setSearch] = useState('');
+  const [createOpen, setCreateOpen] = useState(false);
+  const [draft, setDraft] = useState({
+    fullName: '',
+    phone: '',
+    tripType: 'one_way',
+    vehicleTypeId: '',
+    originState: '',
+    destinationState: '',
+    pickupLocation: '',
+    dropoffLocation: '',
+    pickupDate: '',
+    returnDate: '',
+    groupSize: '1',
+  });
+  const states = useQuery({ queryKey: ['nigerian-states'], queryFn: listStates });
+  const vehicles = useQuery({ queryKey: ['vehicle-types', 'public'], queryFn: listVehicleTypes });
+  const requests = useQuery({
+    queryKey: ['admin-bookings', page, status, search],
+    queryFn: () => listAdminBookings({
+      page,
+      limit: 20,
+      status: status || undefined,
+      search: search.trim() || undefined,
+      sortBy: 'createdAt',
+      order: 'desc',
+    }),
+  });
+  const data = requests.data;
+  const pageCount = data?.totalPages ?? 0;
+  const create = useMutation({
+    mutationFn: () => {
+      const vehicle = vehicles.data?.find((item) => item.id === draft.vehicleTypeId);
+      if (!vehicle) throw new Error('Choose a vehicle type');
+      const groupSize = Number(draft.groupSize);
+      return createAdminBooking({
+        type: 'ride',
+        guest: { fullName: draft.fullName.trim(), phone: draft.phone.trim() },
+        tripType: draft.tripType,
+        vehicleTypeId: vehicle.id,
+        quantity: Math.max(1, Math.ceil(groupSize / vehicle.seatCapacity)),
+        originState: draft.originState,
+        destinationState: draft.destinationState,
+        pickupLocation: draft.pickupLocation.trim(),
+        dropoffLocation: draft.dropoffLocation.trim(),
+        pickupDate: new Date(draft.pickupDate).toISOString(),
+        ...(draft.tripType === 'round_trip' && draft.returnDate ? { returnDate: new Date(draft.returnDate).toISOString() } : {}),
+        groupSize,
+        passengerCountConfirmed: true,
+      });
+    },
+    onSuccess: () => {
+      toast.success('Walk-in draft created');
+      setCreateOpen(false);
+      setDraft({ fullName: '', phone: '', tripType: 'one_way', vehicleTypeId: '', originState: '', destinationState: '', pickupLocation: '', dropoffLocation: '', pickupDate: '', returnDate: '', groupSize: '1' });
+      void queryClient.invalidateQueries({ queryKey: ['admin-bookings'] });
+    },
+    onError: (error) => toast.error(extractApiError(error)),
+  });
+  const exportCsv = useMutation({
+    mutationFn: () => exportAdminBookings({ status: status || undefined, search: search.trim() || undefined, sortBy: 'createdAt', order: 'desc' }),
+    onSuccess: (blob) => {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `bookings-${new Date().toISOString().slice(0, 10)}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+    },
+    onError: (error) => toast.error(extractApiError(error)),
+  });
+
+  return (
+    <div className="mx-auto max-w-7xl space-y-6">
+      <section className="relative isolate overflow-hidden rounded-3xl border border-border bg-surface">
+        <div className="pointer-events-none absolute -right-20 -top-32 -z-10 h-80 w-80 rounded-full bg-gold/10 blur-3xl" />
+        <div className="flex flex-col gap-6 p-6 sm:flex-row sm:items-end sm:justify-between sm:p-8">
+          <div className="max-w-2xl">
+            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-gold">Operations desk</p>
+            <h1 className="mt-2 text-3xl font-black tracking-tight text-white sm:text-4xl">Booking requests</h1>
+            <p className="mt-2 text-sm leading-6 text-gray-400">
+              Review every customer and staff-created request, check passenger and route requirements, then open a record for its full payment and activity history.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => setCreateOpen((value) => !value)} className="inline-flex items-center gap-2 rounded-xl bg-gold px-4 py-3 text-sm font-bold text-black">
+              <Plus size={16} /> Walk-in draft
+            </button>
+            <button type="button" onClick={() => exportCsv.mutate()} disabled={exportCsv.isPending} className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">
+              <Download size={15} /> {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
+            </button>
+            <div className="flex items-center gap-3 rounded-2xl border border-border bg-surface-raised/60 px-4 py-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold/10 text-gold">
+              <CalendarDays size={19} />
+            </span>
+            <div>
+              <p className="text-2xl font-black text-white">{requests.isPending ? '—' : data?.total ?? 0}</p>
+              <p className="text-xs text-gray-500">matching requests</p>
+            </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {createOpen && (
+        <form onSubmit={(event) => { event.preventDefault(); create.mutate(); }} className="grid gap-3 rounded-2xl border border-gold/20 bg-surface p-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="sm:col-span-2 lg:col-span-4">
+            <h2 className="font-bold text-white">Create a walk-in ride request</h2>
+            <p className="mt-1 text-xs text-gray-500">This creates an editable draft for a guest. Add a quote and record payment from the booking details.</p>
+          </div>
+          <Input required minLength={2} maxLength={100} label="Customer name" value={draft.fullName} onChange={(event) => setDraft({ ...draft, fullName: event.target.value })} />
+          <Input required inputMode="tel" label="Customer phone (E.164)" placeholder="+2348012345678" value={draft.phone} onChange={(event) => setDraft({ ...draft, phone: event.target.value })} />
+          <label className="text-xs font-semibold text-gray-400">Vehicle type<select required value={draft.vehicleTypeId} onChange={(event) => setDraft({ ...draft, vehicleTypeId: event.target.value })} className="mt-1.5 block h-[46px] w-full rounded-lg border border-border bg-surface-raised px-3 text-sm text-white"><option value="">Choose vehicle</option>{vehicles.data?.map((vehicle) => <option key={vehicle.id} value={vehicle.id}>{vehicle.name} · {vehicle.seatCapacity} seats</option>)}</select></label>
+          <label className="text-xs font-semibold text-gray-400">Trip type<select value={draft.tripType} onChange={(event) => setDraft({ ...draft, tripType: event.target.value })} className="mt-1.5 block h-[46px] w-full rounded-lg border border-border bg-surface-raised px-3 text-sm text-white"><option value="one_way">One way</option><option value="round_trip">Round trip</option></select></label>
+          <label className="text-xs font-semibold text-gray-400">Origin state<select required value={draft.originState} onChange={(event) => setDraft({ ...draft, originState: event.target.value })} className="mt-1.5 block h-[46px] w-full rounded-lg border border-border bg-surface-raised px-3 text-sm text-white"><option value="">Choose state</option>{states.data?.filter((item) => item.canBeOrigin).map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
+          <label className="text-xs font-semibold text-gray-400">Destination state<select required value={draft.destinationState} onChange={(event) => setDraft({ ...draft, destinationState: event.target.value })} className="mt-1.5 block h-[46px] w-full rounded-lg border border-border bg-surface-raised px-3 text-sm text-white"><option value="">Choose state</option>{states.data?.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
+          <Input required minLength={3} maxLength={300} label="Pickup address" value={draft.pickupLocation} onChange={(event) => setDraft({ ...draft, pickupLocation: event.target.value })} />
+          <Input required minLength={3} maxLength={300} label="Destination address" value={draft.dropoffLocation} onChange={(event) => setDraft({ ...draft, dropoffLocation: event.target.value })} />
+          <label className="text-xs font-semibold text-gray-400">Pickup date and time<input required type="datetime-local" value={draft.pickupDate} onChange={(event) => setDraft({ ...draft, pickupDate: event.target.value })} className="mt-1.5 block h-[46px] w-full rounded-lg border border-border bg-surface-raised px-3 text-sm text-white" /></label>
+          {draft.tripType === 'round_trip' && <label className="text-xs font-semibold text-gray-400">Return date and time<input required type="datetime-local" min={draft.pickupDate} value={draft.returnDate} onChange={(event) => setDraft({ ...draft, returnDate: event.target.value })} className="mt-1.5 block h-[46px] w-full rounded-lg border border-border bg-surface-raised px-3 text-sm text-white" /></label>}
+          <Input required type="number" min={1} max={10000} label="Passengers" value={draft.groupSize} onChange={(event) => setDraft({ ...draft, groupSize: event.target.value })} />
+          <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-4">
+            <button type="submit" disabled={create.isPending || vehicles.isPending} className="rounded-lg bg-gold px-4 py-2.5 text-sm font-bold text-black disabled:opacity-50">{create.isPending ? 'Creating…' : 'Create draft'}</button>
+            <button type="button" onClick={() => setCreateOpen(false)} className="rounded-lg border border-border px-4 py-2.5 text-sm text-gray-300">Close</button>
+          </div>
+        </form>
+      )}
+
+      <section className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_230px]">
+          <Input
+            aria-label="Search booking requests"
+            placeholder="Search reference, customer name, email or phone"
+            leftIcon={<Search size={16} />}
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(1);
+            }}
+          />
+          <label className="flex flex-col gap-1.5 text-xs font-semibold text-gray-400">
+            Status
+            <select
+              value={status}
+              onChange={(event) => {
+                setStatus(event.target.value as TripStatus | '');
+                setPage(1);
+              }}
+              className="h-[46px] rounded-lg border border-border bg-surface px-3 text-sm text-white focus:outline-none focus:ring-2 focus:ring-gold"
+            >
+              {STATUSES.map((item) => (
+                <option key={item.label} value={item.value}>{item.label}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <section className="overflow-hidden rounded-2xl border border-border bg-surface">
+        <div className="flex items-center justify-between border-b border-border px-5 py-4 sm:px-6">
+          <div>
+            <h2 className="font-bold text-white">All requests</h2>
+            <p className="mt-1 text-xs text-gray-500">
+              Showing {data?.items.length ?? 0} of {data?.total ?? 0}
+            </p>
+          </div>
+        </div>
+
+        {requests.isPending ? (
+          <div className="space-y-3 p-5 sm:p-6" aria-label="Loading booking requests">
+            {[0, 1, 2, 3].map((item) => (
+              <div key={item} className="h-32 animate-pulse rounded-xl bg-surface-raised" />
+            ))}
+          </div>
+        ) : requests.isError ? (
+          <div className="px-6 py-14 text-center">
+            <p className="font-semibold text-white">Booking requests couldn&apos;t be loaded</p>
+            <p className="mt-2 text-sm text-gray-400">{extractApiError(requests.error)}</p>
+            <button
+              type="button"
+              onClick={() => void requests.refetch()}
+              className="mt-5 rounded-lg border border-border px-4 py-2 text-sm font-semibold text-white hover:border-gold/50"
+            >
+              Try again
+            </button>
+          </div>
+        ) : !data?.items.length ? (
+          <div className="px-6 py-14 text-center">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gold/10 text-gold">
+              <Car size={24} />
+            </div>
+            <h3 className="mt-4 font-bold text-white">No requests match this view</h3>
+            <p className="mt-2 text-sm text-gray-400">Try another status or search term.</p>
+          </div>
+        ) : (
+          <ul className="divide-y divide-border">
+            {data.items.map((booking) => (
+              <li key={booking.id}>
+                <Link
+                  href={`/admin/bookings/${booking.id}`}
+                  className="group block px-5 py-5 transition-colors hover:bg-surface-raised/40 sm:px-6"
+                >
+                  <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold tracking-wide text-white">{booking.reference}</span>
+                        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${STATUS_STYLES[booking.status]}`}>
+                          {booking.status.replaceAll('_', ' ')}
+                        </span>
+                        {booking.createdByStaff && (
+                          <span className="rounded-full border border-purple-400/20 bg-purple-400/10 px-2.5 py-1 text-xs font-medium text-purple-300">
+                            Staff-created
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-2 truncate text-sm font-semibold text-gray-200">
+                        {booking.pickupLocation || booking.route.originState || 'Pickup not set'}
+                        <span className="mx-2 text-gold">→</span>
+                        {booking.dropoffLocation || booking.route.destinationState || 'Destination not set'}
+                      </p>
+                      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-gray-500">
+                        <span className="inline-flex items-center gap-1.5">
+                          <CalendarDays size={13} className="text-gold" /> {formatDate(booking.pickupDate)}
+                        </span>
+                        {booking.groupSize !== null && (
+                          <span className="inline-flex items-center gap-1.5">
+                            <Users size={13} className="text-gold" /> {booking.groupSize} passengers
+                          </span>
+                        )}
+                        {booking.vehicleType && (
+                          <span className="inline-flex items-center gap-1.5">
+                            <Car size={13} className="text-gold" />
+                            {booking.quantity && booking.quantity > 1 ? `${booking.quantity} × ` : ''}{booking.vehicleType.name}
+                          </span>
+                        )}
+                        <span className="inline-flex items-center gap-1.5">
+                          <Clock3 size={13} className="text-gold" /> Received {formatDate(booking.createdAt)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col gap-2 pl-0 xl:w-64 xl:shrink-0 xl:pl-5">
+                      <p className="truncate text-sm font-semibold text-white">{booking.customer.name}</p>
+                      {booking.customer.phone && (
+                        <span className="inline-flex items-center gap-1.5 truncate text-xs text-gray-400">
+                          <Phone size={12} className="shrink-0 text-gold" /> {booking.customer.phone}
+                        </span>
+                      )}
+                      {booking.customer.email && (
+                        <span className="inline-flex items-center gap-1.5 truncate text-xs text-gray-500">
+                          <Mail size={12} className="shrink-0" /> {booking.customer.email}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-5 border-t border-border pt-3 xl:w-56 xl:shrink-0 xl:justify-end xl:border-0 xl:pt-0">
+                      <div className="text-left xl:text-right">
+                        <p className="text-sm font-bold text-white">
+                          {booking.totalAmount > 0 ? formatCurrency(booking.totalAmount / 100) : 'Not quoted'}
+                        </p>
+                        <p className="mt-1 text-xs text-gray-500">
+                          {booking.paymentStatus.replaceAll('_', ' ')}
+                          {booking.balanceDue > 0 ? ` · ${formatCurrency(booking.balanceDue / 100)} due` : ''}
+                        </p>
+                      </div>
+                      <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-border text-gray-500 transition-colors group-hover:border-gold/30 group-hover:text-gold">
+                        <ChevronRight size={17} />
+                      </span>
+                    </div>
+                  </div>
+                  {booking.belowTargetMargin && (
+                    <p className="mt-3 text-xs font-medium text-orange-300">Review: below target margin</p>
+                  )}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {data && pageCount > 1 && (
+          <div className="flex items-center justify-between border-t border-border px-5 py-4 sm:px-6">
+            <span className="text-xs text-gray-500">Page {page} of {pageCount}</span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setPage((value) => value - 1)}
+                disabled={page <= 1}
+                className="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-gray-300 hover:border-gold/40 disabled:opacity-40"
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                onClick={() => setPage((value) => value + 1)}
+                disabled={page >= pageCount}
+                className="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-gray-300 hover:border-gold/40 disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

@@ -33,9 +33,9 @@ const PRESENTATION: Record<string, { shape: Shape; idealFor: string; UseIcon: Lu
 
 /** Shown until the API answers (mirrors the backend seed). */
 const FALLBACK_FLEET: VehicleTypeSummary[] = [
-  { id: 'car', slug: 'car', name: 'Car', description: 'Chauffeur-driven saloon car', seatCapacity: 4, maxQuantity: 4 },
-  { id: 'bus_hiace', slug: 'bus_hiace', name: 'Toyota Hiace bus', description: 'Chauffeur-driven 14-seater bus', seatCapacity: 14, maxQuantity: null },
-  { id: 'bus_coaster', slug: 'bus_coaster', name: 'Coaster bus', description: 'Chauffeur-driven 28-seater coach', seatCapacity: 28, maxQuantity: null },
+  { id: 'car', slug: 'car', name: 'Car', description: 'Chauffeur-driven saloon car', seatCapacity: 4, maxQuantity: 4, isActive: true, sortOrder: 0, imageFolder: 'car' },
+  { id: 'bus_hiace', slug: 'bus_hiace', name: 'Toyota Hiace bus', description: 'Chauffeur-driven 14-seater bus', seatCapacity: 14, maxQuantity: null, isActive: true, sortOrder: 1, imageFolder: 'bus_hiace' },
+  { id: 'bus_coaster', slug: 'bus_coaster', name: 'Coaster bus', description: 'Chauffeur-driven 28-seater coach', seatCapacity: 28, maxQuantity: null, isActive: true, sortOrder: 2, imageFolder: 'bus_coaster' },
 ];
 
 const shapeFor = (v: VehicleTypeSummary): Shape =>

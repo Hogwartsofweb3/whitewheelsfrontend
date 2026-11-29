@@ -18,6 +18,7 @@ const variantClasses: Record<string, string> = {
   // User roles
   user: 'bg-white/10 text-white/60 border-white/20',
   driver: 'bg-blue-500/15 text-blue-400 border-blue-500/30',
+  staff: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
   sub_admin: 'bg-purple-500/15 text-purple-400 border-purple-500/30',
   admin: 'bg-gold/15 text-gold border-gold/30',
   // Trip status

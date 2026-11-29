@@ -6,7 +6,9 @@ export interface VehicleImage {
   secure_url: string;
   width: number;
   height: number;
+  format: string;
   alt_text: string;
+  sort_order: number;
 }
 
 export interface VehicleImages {
@@ -26,12 +28,127 @@ export interface VehicleTypeSummary {
   seatCapacity: number;
   /** null = unlimited (customer picks any quantity). */
   maxQuantity: number | null;
+  isActive: boolean;
+  sortOrder: number;
+  imageFolder: string;
   images?: VehicleImages;
+}
+
+export interface VehicleTypeInput {
+  name: string;
+  slug: string;
+  description?: string;
+  seatCapacity: number;
+  maxQuantity?: number | null;
+  imageFolder: string;
+  isActive?: boolean;
+  sortOrder?: number;
+}
+
+export interface VehicleAvailability {
+  available: boolean;
+  remaining: number | null;
+  days: { date: string; available: boolean; remaining: number | null }[];
 }
 
 export async function listVehicleTypes(): Promise<VehicleTypeSummary[]> {
   const { data } = await apiClient.get('/api/v1/vehicle-types');
   return data.data as VehicleTypeSummary[];
+}
+
+export async function getPublicVehicleType(idOrSlug: string): Promise<VehicleTypeSummary> {
+  const { data } = await apiClient.get(`/api/v1/vehicle-types/${encodeURIComponent(idOrSlug)}`);
+  return data.data as VehicleTypeSummary;
+}
+
+export async function getVehicleImages(idOrSlug: string): Promise<VehicleImages> {
+  const { data } = await apiClient.get(`/api/v1/vehicle-types/${encodeURIComponent(idOrSlug)}/images`);
+  return data.data as VehicleImages;
+}
+
+export async function listAdminVehicleTypes(): Promise<VehicleTypeSummary[]> {
+  const { data } = await apiClient.get('/api/v1/admin/vehicle-types');
+  return data.data as VehicleTypeSummary[];
+}
+
+export async function createVehicleType(input: VehicleTypeInput): Promise<VehicleTypeSummary> {
+  const { data } = await apiClient.post('/api/v1/admin/vehicle-types', input);
+  return data.data as VehicleTypeSummary;
+}
+
+export async function updateVehicleType(id: string, input: Partial<VehicleTypeInput>): Promise<VehicleTypeSummary> {
+  const { data } = await apiClient.patch(`/api/v1/admin/vehicle-types/${id}`, input);
+  return data.data as VehicleTypeSummary;
+}
+
+export async function updateVehicleAvailability(
+  id: string,
+  input: { maxQuantity?: number | null; isActive?: boolean },
+): Promise<VehicleTypeSummary> {
+  const { data } = await apiClient.patch(`/api/v1/admin/vehicle-types/${id}/availability`, input);
+  return data.data as VehicleTypeSummary;
+}
+
+export async function deleteVehicleType(id: string): Promise<void> {
+  await apiClient.delete(`/api/v1/admin/vehicle-types/${id}`);
+}
+
+export async function getVehicleAvailability(
+  idOrSlug: string,
+  from: string,
+  to: string,
+  quantity = 1,
+): Promise<VehicleAvailability> {
+  const { data } = await apiClient.get(`/api/v1/vehicle-types/${encodeURIComponent(idOrSlug)}/availability`, {
+    params: { from, to, quantity },
+  });
+  return data.data as VehicleAvailability;
+}
+
+export async function uploadVehicleImage(
+  vehicleTypeId: string,
+  file: File,
+  category: 'exterior' | 'interior' | 'surroundings',
+  altText?: string,
+): Promise<VehicleImage> {
+  const form = new FormData();
+  form.append('file', file);
+  form.append('category', category);
+  if (altText) form.append('altText', altText);
+  const { data } = await apiClient.post(
+    `/api/v1/admin/vehicle-types/${vehicleTypeId}/images`,
+    form,
+  );
+  return data.data as VehicleImage;
+}
+
+export async function updateVehicleImage(
+  imageId: string,
+  input: { altText?: string; sortOrder?: number },
+): Promise<VehicleImage> {
+  const { data } = await apiClient.patch(`/api/v1/admin/vehicle-images/${imageId}`, input);
+  return data.data as VehicleImage;
+}
+
+export async function reorderVehicleImages(
+  vehicleTypeId: string,
+  category: 'exterior' | 'interior' | 'surroundings',
+  imageIds: string[],
+): Promise<VehicleImage[]> {
+  const { data } = await apiClient.put(
+    `/api/v1/admin/vehicle-types/${vehicleTypeId}/images/order`,
+    { category, imageIds },
+  );
+  return data.data as VehicleImage[];
+}
+
+export async function deleteVehicleImage(imageId: string): Promise<void> {
+  await apiClient.delete(`/api/v1/admin/vehicle-images/${imageId}`);
+}
+
+export async function syncStagedVehicleImages() {
+  const { data } = await apiClient.post('/api/v1/admin/vehicle-images/sync-staging');
+  return data.data as { uploaded: string[]; skipped: string[]; rejected: { file: string; reason: string }[] };
 }
 
 /** Cloudinary delivery URL with on-the-fly format/quality/size (see backend docs/vehicle-images.md). */
