@@ -53,22 +53,33 @@ export function WorkspaceNavLink({
         aria-label={label}
         aria-current={active ? 'page' : undefined}
         aria-describedby={collapsed && tooltip ? tooltipId : undefined}
-        className={`group relative flex min-h-11 items-center rounded-xl text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
-          collapsed ? 'justify-center px-0' : 'gap-3 px-3'
+        className={`group relative flex items-center rounded-xl text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+          collapsed ? 'mx-auto h-11 w-11 justify-center' : 'min-h-11 gap-3 px-3'
         } ${
           active
-            ? 'bg-gold/10 text-gold ring-1 ring-inset ring-gold/20'
+            ? collapsed
+              ? 'bg-gold/15 text-gold'
+              : 'bg-gold/10 text-gold ring-1 ring-inset ring-gold/20'
             : 'text-gray-400 hover:bg-surface-raised hover:text-white'
         }`}
       >
-        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors ${
-          active ? 'bg-gold/10 text-gold' : 'bg-surface-raised/70 text-gray-500 group-hover:text-white'
-        }`}>
-          <Icon size={17} strokeWidth={1.8} />
-        </span>
-        {!collapsed && <span className="min-w-0 flex-1 truncate">{label}</span>}
-        {active && !collapsed && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />}
-        {active && collapsed && <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-gold" />}
+        {collapsed ? (
+          <>
+            {/* Active marker: a short gold bar on the rail, not a box inside a box. */}
+            {active && <span aria-hidden="true" className="absolute -left-[13px] top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-gold" />}
+            <Icon size={19} strokeWidth={active ? 2 : 1.8} className={active ? 'text-gold' : 'text-gray-500 transition-colors group-hover:text-white'} />
+          </>
+        ) : (
+          <>
+            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors ${
+              active ? 'bg-gold/15 text-gold' : 'bg-surface-raised/70 text-gray-500 group-hover:text-white'
+            }`}>
+              <Icon size={17} strokeWidth={1.8} />
+            </span>
+            <span className="min-w-0 flex-1 truncate">{label}</span>
+            {active && <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />}
+          </>
+        )}
       </Link>
       {collapsed && tooltip && typeof document !== 'undefined' && createPortal(
         <span
