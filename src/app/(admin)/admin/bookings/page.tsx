@@ -8,6 +8,7 @@ import {
   Car,
   ChevronRight,
   Clock3,
+  ClipboardList,
   Download,
   Mail,
   Phone,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Input } from '@/components/ui/Input';
+import { DateTimePicker } from '@/components/ui/DateTimePicker';
 import { createAdminBooking, exportAdminBookings, listAdminBookings } from '@/lib/api/bookings';
 import { extractApiError } from '@/lib/api/client';
 import { formatCurrency } from '@/lib/utils';
@@ -98,6 +100,10 @@ export default function AdminBookingsPage() {
     mutationFn: () => {
       const vehicle = vehicles.data?.find((item) => item.id === draft.vehicleTypeId);
       if (!vehicle) throw new Error('Choose a vehicle type');
+      if (!draft.pickupDate) throw new Error('Choose a pickup date and time');
+      if (draft.tripType === 'round_trip' && !draft.returnDate) {
+        throw new Error('Choose a return date and time');
+      }
       const groupSize = Number(draft.groupSize);
       return createAdminBooking({
         type: 'ride',
@@ -140,29 +146,35 @@ export default function AdminBookingsPage() {
     <div className="mx-auto max-w-7xl space-y-6">
       <section className="relative isolate overflow-hidden rounded-3xl border border-border bg-surface">
         <div className="pointer-events-none absolute -right-20 -top-32 -z-10 h-80 w-80 rounded-full bg-gold/10 blur-3xl" />
-        <div className="flex flex-col gap-6 p-6 sm:flex-row sm:items-end sm:justify-between sm:p-8">
-          <div className="max-w-2xl">
-            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-gold">Operations desk</p>
-            <h1 className="mt-2 text-3xl font-black tracking-tight text-white sm:text-4xl">Booking requests</h1>
-            <p className="mt-2 text-sm leading-6 text-gray-400">
-              Review every customer and staff-created request, check passenger and route requirements, then open a record for its full payment and activity history.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => setCreateOpen((value) => !value)} className="inline-flex items-center gap-2 rounded-xl bg-gold px-4 py-3 text-sm font-bold text-black">
-              <Plus size={16} /> Walk-in draft
-            </button>
-            <button type="button" onClick={() => exportCsv.mutate()} disabled={exportCsv.isPending} className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">
-              <Download size={15} /> {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
-            </button>
-            <div className="flex items-center gap-3 rounded-2xl border border-border bg-surface-raised/60 px-4 py-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold/10 text-gold">
-              <CalendarDays size={19} />
-            </span>
-            <div>
-              <p className="text-2xl font-black text-white">{requests.isPending ? '—' : data?.total ?? 0}</p>
-              <p className="text-xs text-gray-500">matching requests</p>
+        <div className="p-6 sm:p-8">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+            <div className="max-w-3xl">
+              <p className="text-sm font-semibold uppercase tracking-[0.18em] text-gold">Operations desk</p>
+              <h1 className="mt-2 text-3xl font-black tracking-tight text-white sm:text-4xl">Booking requests</h1>
+              <p className="mt-2 text-sm leading-6 text-gray-400">
+                Review customer and staff requests, check passenger and route details, and open a booking for its payment and activity history.
+              </p>
             </div>
+            <div className="flex w-fit shrink-0 items-center gap-3 rounded-2xl border border-border bg-surface-raised/60 px-4 py-3 sm:mt-2">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold/10 text-gold">
+                <ClipboardList size={19} aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">Matching requests</p>
+                <p className="text-2xl font-black leading-tight text-white">{requests.isPending ? '—' : data?.total ?? 0}</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-6 flex flex-col gap-3 border-t border-border/80 pt-5 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs text-gray-500">Create a walk-in request or export the current results.</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" onClick={() => setCreateOpen((value) => !value)} className="inline-flex items-center gap-2 rounded-xl bg-gold px-4 py-3 text-sm font-bold text-black transition-colors hover:bg-yellow-400">
+                <Plus size={16} /> Walk-in draft
+              </button>
+              <button type="button" onClick={() => exportCsv.mutate()} disabled={exportCsv.isPending} className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface-raised/40 px-4 py-3 text-sm font-semibold text-white transition-colors hover:border-gold/40 hover:text-gold disabled:opacity-50">
+                <Download size={15} /> {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
+              </button>
             </div>
           </div>
         </div>
@@ -182,8 +194,8 @@ export default function AdminBookingsPage() {
           <label className="text-xs font-semibold text-gray-400">Destination state<select required value={draft.destinationState} onChange={(event) => setDraft({ ...draft, destinationState: event.target.value })} className="mt-1.5 block h-[46px] w-full rounded-lg border border-border bg-surface-raised px-3 text-sm text-white"><option value="">Choose state</option>{states.data?.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
           <Input required minLength={3} maxLength={300} label="Pickup address" value={draft.pickupLocation} onChange={(event) => setDraft({ ...draft, pickupLocation: event.target.value })} />
           <Input required minLength={3} maxLength={300} label="Destination address" value={draft.dropoffLocation} onChange={(event) => setDraft({ ...draft, dropoffLocation: event.target.value })} />
-          <label className="text-xs font-semibold text-gray-400">Pickup date and time<input required type="datetime-local" value={draft.pickupDate} onChange={(event) => setDraft({ ...draft, pickupDate: event.target.value })} className="mt-1.5 block h-[46px] w-full rounded-lg border border-border bg-surface-raised px-3 text-sm text-white" /></label>
-          {draft.tripType === 'round_trip' && <label className="text-xs font-semibold text-gray-400">Return date and time<input required type="datetime-local" min={draft.pickupDate} value={draft.returnDate} onChange={(event) => setDraft({ ...draft, returnDate: event.target.value })} className="mt-1.5 block h-[46px] w-full rounded-lg border border-border bg-surface-raised px-3 text-sm text-white" /></label>}
+          <DateTimePicker label="Pickup date and time" value={draft.pickupDate} onChange={(value) => setDraft({ ...draft, pickupDate: value ?? '' })} />
+          {draft.tripType === 'round_trip' && <DateTimePicker label="Return date and time" value={draft.returnDate} minValue={draft.pickupDate} onChange={(value) => setDraft({ ...draft, returnDate: value ?? '' })} />}
           <Input required type="number" min={1} max={10000} label="Passengers" value={draft.groupSize} onChange={(event) => setDraft({ ...draft, groupSize: event.target.value })} />
           <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-4">
             <button type="submit" disabled={create.isPending || vehicles.isPending} className="rounded-lg bg-gold px-4 py-2.5 text-sm font-bold text-black disabled:opacity-50">{create.isPending ? 'Creating…' : 'Create draft'}</button>

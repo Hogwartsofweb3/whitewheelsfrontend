@@ -18,6 +18,7 @@ import {
 import toast from 'react-hot-toast';
 import { Badge } from '@/components/ui/Badge';
 import { getBooking, quoteBooking, rebookBooking, updateBooking } from '@/lib/api/bookings';
+import { DateTimePicker } from '@/components/ui/DateTimePicker';
 import { cancelBooking } from '@/lib/api/bookings';
 import { extractApiError } from '@/lib/api/client';
 import {
@@ -95,16 +96,22 @@ export default function BookingDetailPage() {
     void client.invalidateQueries({ queryKey: ['bookings'] });
   };
   const update = useMutation({
-    mutationFn: () => updateBooking(id, {
-      pickupLocation: form.pickupLocation.trim(),
-      dropoffLocation: form.dropoffLocation.trim(),
-      originState: form.originState,
-      destinationState: form.destinationState,
-      pickupDate: new Date(form.pickupDate).toISOString(),
-      ...(form.returnDate ? { returnDate: new Date(form.returnDate).toISOString() } : { returnDate: null }),
-      groupSize: Number(form.groupSize),
-      passengerCountConfirmed: true,
-    }),
+    mutationFn: () => {
+      if (!form.pickupDate) throw new Error('Choose a pickup date and time');
+      if (booking?.tripType !== 'one_way' && !form.returnDate) {
+        throw new Error('Choose a return date and time');
+      }
+      return updateBooking(id, {
+        pickupLocation: form.pickupLocation.trim(),
+        dropoffLocation: form.dropoffLocation.trim(),
+        originState: form.originState,
+        destinationState: form.destinationState,
+        pickupDate: new Date(form.pickupDate).toISOString(),
+        ...(form.returnDate ? { returnDate: new Date(form.returnDate).toISOString() } : { returnDate: null }),
+        groupSize: Number(form.groupSize),
+        passengerCountConfirmed: true,
+      });
+    },
     onSuccess: () => { toast.success('Draft updated'); refresh(); },
     onError: (error) => toast.error(extractApiError(error)),
   });
@@ -212,8 +219,8 @@ export default function BookingDetailPage() {
                 <label className="text-xs text-gray-400">Destination state<select required value={form.destinationState} onChange={(event) => setForm((value) => ({ ...value, destinationState: event.target.value }))} className="mt-1.5 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-sm text-white"><option value="">Select state</option>{states.data?.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
                 <label className="text-xs text-gray-400 sm:col-span-2">Pickup address<input required minLength={3} maxLength={300} value={form.pickupLocation} onChange={(event) => setForm((value) => ({ ...value, pickupLocation: event.target.value }))} className="mt-1.5 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-sm text-white" /></label>
                 <label className="text-xs text-gray-400 sm:col-span-2">Destination address<input required minLength={3} maxLength={300} value={form.dropoffLocation} onChange={(event) => setForm((value) => ({ ...value, dropoffLocation: event.target.value }))} className="mt-1.5 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-sm text-white" /></label>
-                <label className="text-xs text-gray-400">Pickup date and time<input required type="datetime-local" value={form.pickupDate} onChange={(event) => setForm((value) => ({ ...value, pickupDate: event.target.value }))} className="mt-1.5 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-sm text-white" /></label>
-                {booking.tripType !== 'one_way' && <label className="text-xs text-gray-400">Return date and time<input type="datetime-local" value={form.returnDate} onChange={(event) => setForm((value) => ({ ...value, returnDate: event.target.value }))} className="mt-1.5 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-sm text-white" /></label>}
+                <DateTimePicker label="Pickup date and time" value={form.pickupDate} onChange={(value) => setForm((formValue) => ({ ...formValue, pickupDate: value ?? '' }))} />
+                {booking.tripType !== 'one_way' && <DateTimePicker label="Return date and time" value={form.returnDate} minValue={form.pickupDate} onChange={(value) => setForm((formValue) => ({ ...formValue, returnDate: value ?? '' }))} />}
                 <label className="text-xs text-gray-400">Passenger count<input required type="text" inputMode="numeric" pattern="[0-9]*" value={form.groupSize} onChange={(event) => setForm((value) => ({ ...value, groupSize: event.target.value.replace(/\D/g, '') }))} className="mt-1.5 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-sm text-white" /></label>
                 <div className="flex items-end"><button type="submit" disabled={update.isPending} className="rounded-lg border border-gold/30 px-4 py-2.5 text-sm font-semibold text-gold disabled:opacity-50">{update.isPending ? 'Saving…' : 'Save draft details'}</button></div>
               </form>

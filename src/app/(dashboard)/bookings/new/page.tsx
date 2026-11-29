@@ -5,7 +5,6 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Calendar,
   Car,
   Check,
   ChevronLeft,
@@ -19,6 +18,7 @@ import { useBookingStore } from '@/store/booking';
 import { ROUTES } from '@/lib/constants';
 import { createBooking } from '@/lib/api/bookings';
 import { extractApiError } from '@/lib/api/client';
+import { DateTimePicker } from '@/components/ui/DateTimePicker';
 import {
   estimatePrice,
   getPublicRates,
@@ -253,13 +253,9 @@ function Step3() {
         </label>
       ))}
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="text-sm text-gray-400"><Calendar size={12} className="mr-1 inline text-gold" />Pickup date and time
-          <input type="datetime-local" value={pickupDate ?? ''} onChange={(event) => setField('pickupDate', event.target.value)} className="mt-1.5 block w-full rounded-xl border border-border bg-surface px-4 py-3 text-white focus:border-gold focus:outline-none" />
-        </label>
+        <DateTimePicker label="Pickup date and time" value={pickupDate} onChange={(value) => setField('pickupDate', value)} />
         {tripType === 'round_trip' && (
-          <label className="text-sm text-gray-400"><Calendar size={12} className="mr-1 inline text-gold" />Return date and time
-            <input type="datetime-local" min={pickupDate ?? undefined} value={dropoffDate ?? ''} onChange={(event) => setField('dropoffDate', event.target.value)} className="mt-1.5 block w-full rounded-xl border border-border bg-surface px-4 py-3 text-white focus:border-gold focus:outline-none" />
-          </label>
+          <DateTimePicker label="Return date and time" value={dropoffDate} minValue={pickupDate ?? undefined} onChange={(value) => setField('dropoffDate', value)} />
         )}
       </div>
     </div>

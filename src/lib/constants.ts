@@ -15,3 +15,13 @@ export const ROUTES = {
   ADMIN:       '/admin',
   ADMIN_USERS: '/admin/users',
 } as const;
+
+const BACK_OFFICE_ROLES = ['admin', 'sub_admin', 'staff'] as const;
+
+export function isBackOfficeRole(role: string | null | undefined): boolean {
+  return BACK_OFFICE_ROLES.some((backOfficeRole) => backOfficeRole === role);
+}
+
+export function getRoleHomeRoute(role: string | null | undefined): string {
+  return isBackOfficeRole(role) ? ROUTES.ADMIN : ROUTES.DASHBOARD;
+}

@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LayoutDashboard, Calendar, Car, CarFront, Package, User, UsersRound, Shield, LogOut } from 'lucide-react';
 import { useAuthStore } from '@/store/auth';
@@ -8,6 +7,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { getInitials } from '@/lib/utils';
 import { ROUTES } from '@/lib/constants';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
+import { WorkspaceNavLink } from '@/components/layout/WorkspaceNavLink';
 import type { UserRole } from '@/types/user';
 
 const NAV = [
@@ -21,7 +21,7 @@ const NAV = [
 
 const ADMIN_ROLES: UserRole[] = ['admin', 'sub_admin', 'staff'];
 
-export function Sidebar({ onClose }: { onClose?: () => void }) {
+export function Sidebar({ onClose, collapsed = false }: { onClose?: () => void; collapsed?: boolean }) {
   const pathname = usePathname();
   const { user } = useAuthStore();
   const { logout } = useAuth();
@@ -33,65 +33,59 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
   const exactActiveHref = navItems.find(({ href }) => pathname === href)?.href;
 
   return (
-    <aside className="flex h-dvh min-h-0 w-[272px] flex-col overflow-hidden border-r border-border bg-surface/95 backdrop-blur-xl">
-      <div className="flex items-center gap-3 border-b border-border px-6 py-6">
+    <aside className={`flex h-dvh min-h-0 flex-col overflow-hidden border-r border-border bg-surface/95 backdrop-blur-xl ${collapsed ? 'w-20' : 'w-[272px]'}`}>
+      <div className={`flex h-[72px] shrink-0 items-center border-b border-border ${collapsed ? 'justify-center px-2' : 'gap-3 px-5'}`}>
         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold/10 text-gold" aria-hidden="true">
           <CarFront size={22} strokeWidth={1.8} />
         </span>
-        <span className="min-w-0">
+        {!collapsed && <span className="min-w-0">
           <span className="block text-base font-bold tracking-tight text-white">White Wheels</span>
           <span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-[0.18em] text-gray-500">Passenger portal</span>
-        </span>
+        </span>}
       </div>
 
       {/* Nav */}
-      <nav aria-label="Passenger navigation" className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-6">
-        <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-gray-600">Your workspace</p>
+      <nav aria-label="Passenger navigation" className={`min-h-0 flex-1 space-y-1 overflow-y-auto py-5 ${collapsed ? 'px-2' : 'px-3'}`}>
+        {!collapsed && <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-gray-600">Your workspace</p>}
         {navItems.map(({ label, href, icon: Icon }) => {
           const active = exactActiveHref
             ? href === exactActiveHref
             : pathname.startsWith(`${href}/`);
           return (
-            <Link
+            <WorkspaceNavLink
               key={href}
+              label={label}
               href={href}
-              onClick={onClose}
-              aria-current={active ? 'page' : undefined}
-              className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors
-                ${active ? 'bg-gold/10 text-gold ring-1 ring-inset ring-gold/20' : 'text-gray-400 hover:bg-surface-raised hover:text-white'}`}
-            >
-              <span className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors
-                ${active ? 'bg-gold/10 text-gold' : 'bg-surface-raised/70 text-gray-500 group-hover:text-white'}`}>
-                <Icon size={17} strokeWidth={1.8} />
-              </span>
-              <span className="flex-1">{label}</span>
-              {active && <span className="h-1.5 w-1.5 rounded-full bg-gold shadow-[0_0_10px_rgb(var(--gold))]" />}
-            </Link>
+              icon={Icon}
+              active={active}
+              collapsed={collapsed}
+              onNavigate={onClose}
+            />
           );
         })}
       </nav>
 
-      <div className="mx-4 mb-4 shrink-0 rounded-2xl border border-gold/15 bg-gradient-to-br from-gold/[0.08] to-transparent p-4">
+      {!collapsed && <div className="mx-4 mb-4 shrink-0 rounded-2xl border border-gold/15 bg-gradient-to-br from-gold/[0.08] to-transparent p-4">
         <p className="text-xs font-semibold text-white">Travel, made simpler.</p>
         <p className="mt-1 text-xs leading-5 text-gray-500">Your trips and parcel requests, together in one place.</p>
-      </div>
+      </div>}
 
-      <div className="flex shrink-0 items-center justify-between border-t border-border px-5 py-3">
-        <span className="text-xs font-medium text-gray-500">Appearance</span>
+      <div className={`flex shrink-0 items-center border-t border-border py-3 ${collapsed ? 'justify-center px-2' : 'justify-between px-5'}`}>
+        {!collapsed && <span className="text-xs font-medium text-gray-500">Appearance</span>}
         <ThemeToggle />
       </div>
 
       {user && (
-        <div className="shrink-0 border-t border-border p-4">
-          <div className="flex items-center gap-3 rounded-xl bg-surface-raised/60 p-3">
+        <div className={`shrink-0 border-t border-border ${collapsed ? 'p-2' : 'p-4'}`}>
+          <div className={`flex items-center rounded-xl bg-surface-raised/60 ${collapsed ? 'flex-col justify-center gap-1 p-2' : 'gap-3 p-3'}`}>
             <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gold text-sm font-bold text-black">
               {getInitials(user.fullName)}
               <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-surface bg-emerald-400" />
             </div>
-            <div className="min-w-0 flex-1">
+            {!collapsed && <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-white">{user.fullName}</p>
               <p className="truncate text-xs text-gray-500">{user.email}</p>
-            </div>
+            </div>}
             <button
               type="button"
               onClick={() => logout()}

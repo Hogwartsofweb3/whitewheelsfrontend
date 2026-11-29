@@ -5,6 +5,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   CarFront,
+  ChevronLeft,
+  ChevronRight,
   ClipboardList,
   CircleDollarSign,
   LayoutDashboard,
@@ -21,6 +23,7 @@ import { useAuthStore } from '@/store/auth';
 import { useAuth } from '@/hooks/useAuth';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { getInitials } from '@/lib/utils';
+import { WorkspaceNavLink } from '@/components/layout/WorkspaceNavLink';
 
 const ADMIN_NAV = [
   { label: 'Overview', href: '/admin', icon: LayoutDashboard },
@@ -45,42 +48,32 @@ function pageTitle(pathname: string) {
 function AdminNavigation({
   pathname,
   canManageUsers,
+  collapsed,
   onNavigate,
 }: {
   pathname: string;
   canManageUsers: boolean;
+  collapsed: boolean;
   onNavigate?: () => void;
 }) {
   return (
-    <nav aria-label="Admin navigation" className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-6">
-      <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-gray-600">
-        Workspace
-      </p>
+    <nav aria-label="Admin navigation" className={`min-h-0 flex-1 space-y-1 overflow-y-auto py-5 ${collapsed ? 'px-2' : 'px-3'}`}>
+      {!collapsed && <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-gray-600">Workspace</p>}
       {ADMIN_NAV.filter(({ href }) => (
         (href !== '/admin/users' || canManageUsers) &&
         (href !== '/admin/settings' || canManageUsers)
       )).map(({ label, href, icon: Icon }) => {
         const active = pathname === href || (href !== '/admin' && pathname.startsWith(`${href}/`));
         return (
-          <Link
+          <WorkspaceNavLink
             key={href}
+            label={label}
             href={href}
-            onClick={onNavigate}
-            aria-current={active ? 'page' : undefined}
-            className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
-              active
-                ? 'bg-gold/10 text-gold ring-1 ring-inset ring-gold/20'
-                : 'text-gray-400 hover:bg-surface-raised hover:text-white'
-            }`}
-          >
-            <span className={`flex h-9 w-9 items-center justify-center rounded-lg ${
-              active ? 'bg-gold/10 text-gold' : 'bg-surface-raised/70 text-gray-500 group-hover:text-white'
-            }`}>
-              <Icon size={17} strokeWidth={1.8} />
-            </span>
-            <span className="flex-1">{label}</span>
-            {active && <span className="h-1.5 w-1.5 rounded-full bg-gold" />}
-          </Link>
+            icon={Icon}
+            active={active}
+            collapsed={collapsed}
+            onNavigate={onNavigate}
+          />
         );
       })}
     </nav>
@@ -93,6 +86,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const canAccessAdmin = user?.role === 'admin' || user?.role === 'sub_admin' || user?.role === 'staff';
   const canManageUsers = user?.role === 'admin' || user?.role === 'sub_admin';
 
@@ -118,27 +112,31 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     );
   }
 
-  const SidebarContent = (
-    <aside className="flex h-dvh min-h-0 w-[260px] flex-col overflow-hidden border-r border-border bg-surface/95 backdrop-blur-xl">
-      <div className="flex items-center gap-3 border-b border-border px-6 py-6">
+  const authenticatedUser = user;
+
+  function renderSidebar(collapsed: boolean, onNavigate?: () => void) {
+    return (
+      <aside className={`flex h-dvh min-h-0 flex-col overflow-hidden border-r border-border bg-surface/95 backdrop-blur-xl ${collapsed ? 'w-20' : 'w-[260px]'}`}>
+      <div className={`flex h-[76px] shrink-0 items-center border-b border-border ${collapsed ? 'justify-center px-2' : 'gap-3 px-5'}`}>
         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold/10 text-gold" aria-hidden="true">
           <CarFront size={22} strokeWidth={1.8} />
         </span>
-        <span>
+        {!collapsed && <span>
           <span className="block text-base font-bold tracking-tight text-white">White Wheels</span>
           <span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-[0.18em] text-gray-500">
             Operations
           </span>
-        </span>
+        </span>}
       </div>
 
       <AdminNavigation
         pathname={pathname}
         canManageUsers={canManageUsers}
-        onNavigate={() => setSidebarOpen(false)}
+        collapsed={collapsed}
+        onNavigate={onNavigate}
       />
 
-      <div className="mx-4 mb-4 shrink-0 rounded-2xl border border-gold/15 bg-gradient-to-br from-gold/[0.08] to-transparent p-4">
+      {!collapsed && <div className="mx-4 mb-4 shrink-0 rounded-2xl border border-gold/15 bg-gradient-to-br from-gold/[0.08] to-transparent p-4">
         <div className="flex items-center gap-2 text-gold">
           <ShieldCheck size={16} />
           <p className="text-xs font-semibold text-white">Admin workspace</p>
@@ -146,22 +144,22 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         <p className="mt-2 text-xs leading-5 text-gray-500">
           Account access and operational tools are restricted to authorized staff.
         </p>
-      </div>
+      </div>}
 
-      <div className="flex shrink-0 items-center justify-between border-t border-border px-5 py-3">
-        <span className="text-xs font-medium text-gray-500">Appearance</span>
+      <div className={`flex shrink-0 items-center border-t border-border py-3 ${collapsed ? 'justify-center px-2' : 'justify-between px-5'}`}>
+        {!collapsed && <span className="text-xs font-medium text-gray-500">Appearance</span>}
         <ThemeToggle />
       </div>
 
-      <div className="shrink-0 border-t border-border p-4">
-        <div className="flex items-center gap-3 rounded-xl bg-surface-raised/60 p-3">
+      <div className={`shrink-0 border-t border-border ${collapsed ? 'p-2' : 'p-4'}`}>
+        <div className={`flex items-center rounded-xl bg-surface-raised/60 ${collapsed ? 'flex-col justify-center gap-1 p-2' : 'gap-3 p-3'}`}>
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gold text-sm font-bold text-black">
-            {getInitials(user.fullName)}
+            {getInitials(authenticatedUser.fullName)}
           </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-white">{user.fullName}</p>
-            <p className="truncate text-xs capitalize text-gray-500">{user.role.replace('_', ' ')}</p>
-          </div>
+          {!collapsed && <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold text-white">{authenticatedUser.fullName}</p>
+            <p className="truncate text-xs capitalize text-gray-500">{authenticatedUser.role.replace('_', ' ')}</p>
+          </div>}
           <button
             type="button"
             onClick={() => void logout()}
@@ -173,8 +171,9 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           </button>
         </div>
       </div>
-    </aside>
-  );
+      </aside>
+    );
+  }
 
   return (
     <div className="relative flex min-h-screen bg-surface-dark">
@@ -183,7 +182,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         style={{ background: 'radial-gradient(ellipse at 80% 0%, rgba(255,170,0,0.055), transparent 38%)' }}
       />
 
-      <div className="fixed left-0 top-0 z-40 hidden h-dvh lg:block">{SidebarContent}</div>
+      <div className="fixed left-0 top-0 z-40 hidden h-dvh lg:block">{renderSidebar(sidebarCollapsed)}</div>
 
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
@@ -204,12 +203,12 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                 <X size={18} />
               </button>
             </div>
-            {SidebarContent}
+            {renderSidebar(false, () => setSidebarOpen(false))}
           </div>
         </div>
       )}
 
-      <div className="relative z-10 flex min-h-screen min-w-0 flex-1 flex-col lg:ml-[260px]">
+      <div className={`relative z-10 flex min-h-screen min-w-0 flex-1 flex-col transition-[margin] duration-200 ${sidebarCollapsed ? 'lg:ml-20' : 'lg:ml-[260px]'}`}>
         <header className="sticky top-0 z-30 flex h-[68px] items-center justify-between border-b border-border/80 bg-surface/90 px-4 backdrop-blur-xl sm:px-6 lg:h-[76px] lg:px-8">
           <div className="flex items-center gap-3">
             <button
@@ -219,6 +218,16 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
               className="rounded-xl border border-border bg-surface-raised p-2 text-gray-300 transition-colors hover:text-white lg:hidden"
             >
               <Menu size={19} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
+              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-expanded={!sidebarCollapsed}
+              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              className="hidden h-9 w-9 items-center justify-center rounded-lg border border-border bg-surface-raised text-gray-400 transition-colors hover:border-gold/40 hover:text-white lg:inline-flex"
+            >
+              {sidebarCollapsed ? <ChevronRight size={17} /> : <ChevronLeft size={17} />}
             </button>
             <div>
               <p className="hidden text-[10px] font-bold uppercase tracking-[0.2em] text-gray-600 sm:block">

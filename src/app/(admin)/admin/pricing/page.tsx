@@ -5,6 +5,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw, Save } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { extractApiError } from '@/lib/api/client';
+import { StateSelect } from '@/components/ui/StateSelect';
+import { formatCurrency } from '@/lib/utils';
 import {
   listPricingRules,
   listStateDistances,
@@ -129,6 +131,42 @@ export default function PricingManagementPage() {
                     <p className="text-xs text-gray-400">Within region: {(rule.baseRatePerDayWithinRegionKobo / 100).toLocaleString('en-NG')} NGN/day</p>
                   )}
                 </div>
+                {editingId !== rule.vehicleTypeId && rule.configured && (
+                  <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+                    <div className="rounded-lg border border-border/70 bg-surface px-3 py-2.5">
+                      <dt className="text-[11px] text-gray-500">Daily · within region</dt>
+                      <dd className="mt-1 text-sm font-semibold text-white">{formatCurrency(rule.baseRatePerDayWithinRegionKobo / 100)}<span className="ml-1 text-[10px] font-normal text-gray-500">/day</span></dd>
+                    </div>
+                    <div className="rounded-lg border border-border/70 bg-surface px-3 py-2.5">
+                      <dt className="text-[11px] text-gray-500">Daily · outstation</dt>
+                      <dd className="mt-1 text-sm font-semibold text-white">{formatCurrency(rule.baseRatePerDayOutstationKobo / 100)}<span className="ml-1 text-[10px] font-normal text-gray-500">/day</span></dd>
+                    </div>
+                    <div className="rounded-lg border border-border/70 bg-surface px-3 py-2.5">
+                      <dt className="text-[11px] text-gray-500">Distance rate</dt>
+                      <dd className="mt-1 text-sm font-semibold text-white">{formatCurrency(rule.perKmRateKobo / 100)}<span className="ml-1 text-[10px] font-normal text-gray-500">/km</span></dd>
+                    </div>
+                    <div className="rounded-lg border border-border/70 bg-surface px-3 py-2.5">
+                      <dt className="text-[11px] text-gray-500">Overtime</dt>
+                      <dd className="mt-1 text-sm font-semibold text-white">{formatCurrency(rule.overtimePerHourKobo / 100)}<span className="ml-1 text-[10px] font-normal text-gray-500">/hour</span></dd>
+                    </div>
+                    <div className="rounded-lg border border-border/70 bg-surface px-3 py-2.5">
+                      <dt className="text-[11px] text-gray-500">Out-of-region surcharge</dt>
+                      <dd className="mt-1 text-sm font-semibold text-white">{formatCurrency(rule.outOfRegionSurchargeKobo / 100)}</dd>
+                    </div>
+                    {canManage && (
+                      <>
+                        <div className="rounded-lg border border-border/70 bg-surface px-3 py-2.5">
+                          <dt className="text-[11px] text-gray-500">Fuel efficiency</dt>
+                          <dd className="mt-1 text-sm font-semibold text-white">{rule.kmPerLitre} km/L</dd>
+                        </div>
+                        <div className="rounded-lg border border-border/70 bg-surface px-3 py-2.5">
+                          <dt className="text-[11px] text-gray-500">Fuel type</dt>
+                          <dd className="mt-1 text-sm font-semibold capitalize text-white">{rule.fuelType}</dd>
+                        </div>
+                      </>
+                    )}
+                  </dl>
+                )}
                 {editingId === rule.vehicleTypeId && (
                   <form onSubmit={(event) => { event.preventDefault(); submitRate(rule); }} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {RATE_FIELDS.map(({ key, label, step }) => (
@@ -161,19 +199,47 @@ export default function PricingManagementPage() {
             <h2 className="text-lg font-bold text-white">State-to-state distances</h2>
             <p className="mt-1 text-xs text-gray-500">Approximate road distance in kilometres; add or update a directed route.</p>
           </div>
-          <label className="text-xs text-gray-400">
-            Filter origin
-            <select value={origin} onChange={(event) => setOrigin(event.target.value)} className="ml-2 rounded-lg border border-border bg-surface-raised px-3 py-2 text-xs text-white">
-              <option value="">All origins</option>
-              {states.data?.map((state) => <option key={state.slug} value={state.slug}>{state.name}</option>)}
-            </select>
-          </label>
+          <div className="flex items-center gap-2 text-xs text-gray-400">
+            <span>Filter origin</span>
+            <div className="w-48">
+              <StateSelect
+                value={origin}
+                options={states.data ?? []}
+                onChange={setOrigin}
+                placeholder="All origins"
+                ariaLabel="Filter origin"
+                clearLabel="All origins"
+                disabled={states.isPending}
+              />
+            </div>
+          </div>
         </div>
 
         {canManage && (
-          <form onSubmit={(event) => { event.preventDefault(); saveDistance.mutate({ originState: distanceForm.originState, destinationState: distanceForm.destinationState, distanceKm: Number(distanceForm.distanceKm) }); }} className="mt-4 grid gap-3 rounded-xl border border-gold/20 bg-gold/[0.03] p-4 sm:grid-cols-4">
-            <select required value={distanceForm.originState} onChange={(event) => setDistanceForm((current) => ({ ...current, originState: event.target.value }))} className="rounded-lg border border-border bg-surface px-3 py-2 text-sm text-white"><option value="" disabled>From state</option>{states.data?.filter((state) => state.canBeOrigin).map((state) => <option key={state.slug} value={state.slug}>{state.name}</option>)}</select>
-            <select required value={distanceForm.destinationState} onChange={(event) => setDistanceForm((current) => ({ ...current, destinationState: event.target.value }))} className="rounded-lg border border-border bg-surface px-3 py-2 text-sm text-white"><option value="" disabled>To state</option>{states.data?.map((state) => <option key={state.slug} value={state.slug}>{state.name}</option>)}</select>
+          <form onSubmit={(event) => {
+            event.preventDefault();
+            if (!distanceForm.originState || !distanceForm.destinationState) {
+              toast.error('Choose both states for the route');
+              return;
+            }
+            saveDistance.mutate({ originState: distanceForm.originState, destinationState: distanceForm.destinationState, distanceKm: Number(distanceForm.distanceKm) });
+          }} className="mt-4 grid gap-3 rounded-xl border border-gold/20 bg-gold/[0.03] p-4 sm:grid-cols-2 lg:grid-cols-4">
+            <StateSelect
+              value={distanceForm.originState}
+              options={states.data?.filter((state) => state.canBeOrigin) ?? []}
+              onChange={(originState) => setDistanceForm((current) => ({ ...current, originState }))}
+              placeholder="From state"
+              ariaLabel="Origin state"
+              disabled={states.isPending}
+            />
+            <StateSelect
+              value={distanceForm.destinationState}
+              options={states.data ?? []}
+              onChange={(destinationState) => setDistanceForm((current) => ({ ...current, destinationState }))}
+              placeholder="To state"
+              ariaLabel="Destination state"
+              disabled={states.isPending}
+            />
             <input required type="number" min={1} max={5000} value={distanceForm.distanceKm} onChange={(event) => setDistanceForm((current) => ({ ...current, distanceKm: event.target.value }))} placeholder="Distance (km)" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm text-white" />
             <button type="submit" disabled={saveDistance.isPending} className="inline-flex items-center justify-center gap-2 rounded-lg bg-gold px-4 py-2 text-sm font-bold text-black disabled:opacity-50"><Save size={14} /> Save distance</button>
           </form>

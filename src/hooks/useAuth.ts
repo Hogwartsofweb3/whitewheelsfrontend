@@ -6,7 +6,7 @@ import toast from 'react-hot-toast';
 import { useAuthStore } from '@/store/auth';
 import * as authApi from '@/lib/api/auth';
 import type { LoginDto, SignupDto, GoogleAuthDto } from '@/types/auth';
-import { ROUTES } from '@/lib/constants';
+import { getRoleHomeRoute, ROUTES } from '@/lib/constants';
 
 export function useAuth() {
   const router = useRouter();
@@ -16,7 +16,7 @@ export function useAuth() {
     const result = await authApi.login(dto);
     setAuth(result);
     toast.success(`Welcome back, ${result.user.fullName.split(' ')[0]}!`);
-    router.push(ROUTES.DASHBOARD);
+    router.push(getRoleHomeRoute(result.user.role));
     return result;
   }, [setAuth, router]);
 
@@ -24,7 +24,7 @@ export function useAuth() {
     const result = await authApi.signup(dto);
     setAuth(result);
     toast.success('Account created! Welcome to White Wheels.');
-    router.push(ROUTES.DASHBOARD);
+    router.push(getRoleHomeRoute(result.user.role));
     return result;
   }, [setAuth, router]);
 
@@ -32,7 +32,7 @@ export function useAuth() {
     const result = await authApi.googleAuth(dto);
     setAuth(result);
     toast.success(`Welcome, ${result.user.fullName.split(' ')[0]}!`);
-    router.push(ROUTES.DASHBOARD);
+    router.push(getRoleHomeRoute(result.user.role));
     return result;
   }, [setAuth, router]);
 

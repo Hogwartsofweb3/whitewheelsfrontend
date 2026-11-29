@@ -197,7 +197,7 @@ export default function FleetManagementPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [newType, setNewType] = useState<VehicleTypeInput>(EMPTY_TYPE);
   const [editing, setEditing] = useState<VehicleTypeSummary | null>(null);
-  const [editingMax, setEditingMax] = useState('');
+  const [editingMax, setEditingMax] = useState<Record<string, string>>({});
   const [imageTypeId, setImageTypeId] = useState<string | null>(null);
   const types = useQuery({ queryKey: ['admin-vehicle-types'], queryFn: listAdminVehicleTypes });
   const refresh = () => void client.invalidateQueries({ queryKey: ['admin-vehicle-types'] });
@@ -214,7 +214,15 @@ export default function FleetManagementPage() {
   });
   const availability = useMutation({
     mutationFn: ({ id, input }: { id: string; input: { maxQuantity?: number | null; isActive?: boolean } }) => updateVehicleAvailability(id, input),
-    onSuccess: () => { toast.success('Fleet availability updated'); refresh(); },
+    onSuccess: (vehicle) => {
+      setEditingMax((current) => {
+        const next = { ...current };
+        delete next[vehicle.id];
+        return next;
+      });
+      toast.success('Fleet availability updated');
+      refresh();
+    },
     onError: (error) => toast.error(extractApiError(error)),
   });
   const remove = useMutation({
@@ -244,14 +252,14 @@ export default function FleetManagementPage() {
           <h1 className="mt-2 text-3xl font-black text-white">Fleet management</h1>
           <p className="mt-2 max-w-2xl text-sm text-gray-400">Manage vehicle types, fleet limits, active availability and customer-facing gallery images.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {canManage && (
-            <button type="button" onClick={() => sync.mutate()} disabled={sync.isPending} className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">
+            <button type="button" onClick={() => sync.mutate()} disabled={sync.isPending} className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-border px-3 py-2 text-sm font-semibold text-white transition-colors hover:border-gold/40 hover:text-gold disabled:opacity-50">
               <RefreshCw size={15} /> Sync staging
             </button>
           )}
           {canManage && (
-            <button type="button" onClick={() => setShowCreate((value) => !value)} className="inline-flex items-center gap-2 rounded-xl bg-gold px-4 py-3 text-sm font-bold text-black">
+            <button type="button" onClick={() => setShowCreate((value) => !value)} className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-gold px-3 py-2 text-sm font-bold text-black transition-colors hover:bg-yellow-400">
               <Plus size={16} /> Add vehicle
             </button>
           )}
@@ -287,7 +295,10 @@ export default function FleetManagementPage() {
         <div className="rounded-2xl border border-dashed border-border bg-surface px-6 py-12 text-center text-sm text-gray-500">No active fleet records found.</div>
       ) : (
         <div className="space-y-4">
-          {types.data.map((vehicle) => (
+          {types.data.map((vehicle) => {
+            const limitValue = editingMax[vehicle.id] ?? (vehicle.maxQuantity === null ? '' : String(vehicle.maxQuantity));
+            const invalidLimit = limitValue !== '' && Number(limitValue) > 10000;
+            return (
             <article key={vehicle.id} className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
               {editing?.id === vehicle.id ? (
                 <form onSubmit={(event) => { event.preventDefault(); save.mutate({ id: vehicle.id, input: { name: editing.name, description: editing.description, seatCapacity: editing.seatCapacity, imageFolder: editing.imageFolder, sortOrder: editing.sortOrder } }); }} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -331,9 +342,9 @@ export default function FleetManagementPage() {
                   <div className="mt-5 grid gap-3 rounded-xl border border-border bg-surface-raised/40 p-4 sm:grid-cols-[1fr_auto_auto] sm:items-end">
                     <label className="text-xs font-semibold text-gray-400">
                       Maximum fleet per day <span className="font-normal text-gray-600">(blank = unlimited)</span>
-                      <input type="number" min={0} max={10000} value={vehicle.maxQuantity ?? ''} onChange={(event) => setEditingMax(event.target.value)} onFocus={() => setEditingMax(vehicle.maxQuantity === null ? '' : String(vehicle.maxQuantity))} aria-label={`${vehicle.name} fleet limit`} className="mt-2 block w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-white sm:max-w-64" />
+                      <input type="text" inputMode="numeric" pattern="[0-9]*" maxLength={5} placeholder="e.g. 4" value={limitValue} onChange={(event) => setEditingMax((current) => ({ ...current, [vehicle.id]: event.target.value.replace(/\D/g, '') }))} aria-label={`${vehicle.name} fleet limit`} className="mt-2 block w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-white placeholder:text-gray-600 sm:max-w-64" />
                     </label>
-                    <button type="button" onClick={() => availability.mutate({ id: vehicle.id, input: { maxQuantity: editingMax === '' ? null : Number(editingMax) } })} disabled={availability.isPending} className="inline-flex items-center justify-center gap-2 rounded-lg border border-gold/30 px-3 py-2 text-xs font-semibold text-gold">
+                    <button type="button" onClick={() => availability.mutate({ id: vehicle.id, input: { maxQuantity: limitValue === '' ? null : Number(limitValue) } })} disabled={availability.isPending || invalidLimit} className="inline-flex items-center justify-center gap-2 rounded-lg border border-gold/30 px-3 py-2 text-xs font-semibold text-gold disabled:opacity-50">
                       <Save size={13} /> Save limit
                     </button>
                     <button type="button" onClick={() => availability.mutate({ id: vehicle.id, input: { isActive: !vehicle.isActive } })} disabled={availability.isPending} className="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-gray-200">
@@ -344,7 +355,8 @@ export default function FleetManagementPage() {
                 </>
               )}
             </article>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

@@ -7,12 +7,11 @@ import {
   Banknote,
   CalendarClock,
   CarFront,
-  ChartNoAxesCombined,
   ClipboardList,
+  CircleDollarSign,
   RefreshCw,
-  Route,
-  UsersRound,
 } from 'lucide-react';
+import { BookingStatusChart, PopularRoutesChart, RevenueTrendChart } from '@/components/admin/OverviewCharts';
 import { extractApiError } from '@/lib/api/client';
 import { getMetricsSummary, getMetricsTrends, getOperationsSnapshot } from '@/lib/api/operations';
 import { formatCurrency } from '@/lib/utils';
@@ -43,15 +42,15 @@ function MetricCard({
   icon: typeof Banknote;
 }) {
   return (
-    <article className="rounded-2xl border border-border bg-surface p-5">
+    <article className="min-w-0 rounded-2xl border border-border bg-surface p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm font-medium text-gray-400">{label}</p>
         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold/10 text-gold">
           <Icon size={18} />
         </span>
       </div>
-      <p className="mt-4 text-2xl font-black text-white">{value}</p>
-      <p className="mt-1 text-xs text-gray-500">{detail}</p>
+      <p className="mt-3 break-words text-xl font-black text-white sm:text-2xl">{value}</p>
+      <p className="mt-1 min-h-8 text-xs leading-4 text-gray-500">{detail}</p>
     </article>
   );
 }
@@ -63,10 +62,9 @@ export default function AdminOverviewPage() {
   const summary = metrics.data;
   const snapshot = operations.data;
   const trendRows = trends.data ?? [];
-  const trendMax = Math.max(1, ...trendRows.map((item) => item.collectedKobo));
 
   return (
-    <div className="mx-auto max-w-7xl space-y-7">
+    <div className="mx-auto max-w-7xl space-y-5">
       <section className="relative isolate overflow-hidden rounded-3xl border border-border bg-surface">
         <div className="pointer-events-none absolute -right-20 -top-32 -z-10 h-80 w-80 rounded-full bg-gold/10 blur-3xl" />
         <div className="flex flex-col gap-6 p-6 sm:flex-row sm:items-end sm:justify-between sm:p-8 lg:p-10">
@@ -122,7 +120,7 @@ export default function AdminOverviewPage() {
           label="Outstanding balances"
           value={summary ? formatCurrency(summary.revenue.outstandingBalanceKobo / 100) : metrics.isPending ? '—' : 'Unavailable'}
           detail={summary ? `${summary.revenue.partPaidBookings} part-paid bookings` : 'Current balance due'}
-          icon={UsersRound}
+          icon={CircleDollarSign}
         />
         <MetricCard
           label="Upcoming trips"
@@ -132,42 +130,23 @@ export default function AdminOverviewPage() {
         />
       </section>
 
-      <section className="grid gap-5 xl:grid-cols-[1.15fr_0.85fr]">
-        <article className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <h2 className="font-bold text-white">Collections trend</h2>
-              <p className="mt-1 text-xs text-gray-500">Successful payments · last 30 days · NGN</p>
-            </div>
-            <ChartNoAxesCombined size={18} className="text-gold" />
-          </div>
-          {metrics.isPending ? (
-            <div className="mt-6 h-40 animate-pulse rounded-xl bg-surface-raised" />
-          ) : trendRows.length ? (
-            <div className="mt-6 flex h-40 items-end gap-1.5 overflow-hidden border-b border-border pb-1">
-              {trendRows.map((item) => (
-                <div
-                  key={item.period}
-                  title={`${item.period}: ${formatCurrency(item.collectedKobo / 100)}`}
-                  className="min-w-1 flex-1 rounded-t bg-gradient-to-t from-gold/30 to-gold"
-                  style={{ height: `${Math.max(3, (item.collectedKobo / trendMax) * 100)}%` }}
-                />
-              ))}
-            </div>
-          ) : (
-            <p className="mt-6 rounded-xl border border-dashed border-border px-4 py-10 text-center text-sm text-gray-500">
-              {metrics.isError ? 'Trend data could not be loaded.' : 'No successful payments in this period yet.'}
-            </p>
-          )}
-          {trendRows.length > 0 && (
-            <div className="mt-4 flex justify-between text-xs text-gray-500">
-              <span>{trendRows[0]?.period ?? 'No data'}</span>
-              <span>{trendRows.at(-1)?.period ?? ''}</span>
-            </div>
-          )}
-        </article>
+      <RevenueTrendChart rows={trendRows} loading={trends.isPending} error={trends.isError} />
 
-        <article className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
+      <section className="grid min-w-0 gap-5 xl:grid-cols-2">
+        <BookingStatusChart
+          byStatus={summary?.bookings.byStatus ?? {}}
+          loading={metrics.isPending}
+          error={metrics.isError}
+        />
+        <PopularRoutesChart
+          routes={summary?.breakdowns.topRoutes ?? []}
+          loading={metrics.isPending}
+          error={metrics.isError}
+        />
+      </section>
+
+      <section className="grid min-w-0 gap-5 xl:grid-cols-2">
+        <article className="min-w-0 rounded-2xl border border-border bg-surface p-4 sm:p-6">
           <div className="flex items-center justify-between gap-4">
             <div>
               <h2 className="font-bold text-white">Balances due soon</h2>
@@ -180,7 +159,7 @@ export default function AdminOverviewPage() {
           {operations.isPending ? (
             <div className="mt-5 h-40 animate-pulse rounded-xl bg-surface-raised" />
           ) : snapshot?.balancesDueSoon.length ? (
-            <ul className="mt-4 divide-y divide-border">
+            <ul className="mt-3 divide-y divide-border">
               {snapshot.balancesDueSoon.slice(0, 5).map((booking) => (
                 <li key={booking.id} className="py-3">
                   <Link href={`/admin/bookings/${booking.id}`} className="flex items-center justify-between gap-3">
@@ -194,15 +173,13 @@ export default function AdminOverviewPage() {
               ))}
             </ul>
           ) : (
-            <p className="mt-5 rounded-xl border border-dashed border-border px-4 py-10 text-center text-sm text-gray-500">
+            <p className="mt-4 rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-gray-500">
               {operations.isError ? 'Balance data could not be loaded.' : 'No balances due within 72 hours.'}
             </p>
           )}
         </article>
-      </section>
 
-      <section className="grid gap-5 lg:grid-cols-2">
-        <article className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
+        <article className="min-w-0 rounded-2xl border border-border bg-surface p-4 sm:p-6">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="font-bold text-white">Next 7 days</h2>
@@ -213,7 +190,7 @@ export default function AdminOverviewPage() {
           {operations.isPending ? (
             <div className="mt-5 h-40 animate-pulse rounded-xl bg-surface-raised" />
           ) : snapshot?.upcomingNext7Days.items.length ? (
-            <ul className="mt-4 divide-y divide-border">
+            <ul className="mt-3 divide-y divide-border">
               {snapshot.upcomingNext7Days.items.slice(0, 6).map((booking) => (
                 <li key={booking.id} className="py-3">
                   <Link href={`/admin/bookings/${booking.id}`} className="flex items-center justify-between gap-3">
@@ -227,32 +204,8 @@ export default function AdminOverviewPage() {
               ))}
             </ul>
           ) : (
-            <p className="mt-5 rounded-xl border border-dashed border-border px-4 py-10 text-center text-sm text-gray-500">
+            <p className="mt-4 rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-gray-500">
               {operations.isError ? 'Upcoming trips could not be loaded.' : 'No confirmed trips in the next week.'}
-            </p>
-          )}
-        </article>
-
-        <article className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="font-bold text-white">Most requested routes</h2>
-              <p className="mt-1 text-xs text-gray-500">Requests reaching checkout in the last 30 days</p>
-            </div>
-            <Route size={18} className="text-gold" />
-          </div>
-          {summary?.breakdowns.topRoutes.length ? (
-            <ul className="mt-4 divide-y divide-border">
-              {summary.breakdowns.topRoutes.slice(0, 6).map((route, index) => (
-                <li key={`${route.origin}-${route.destination}-${index}`} className="flex items-center justify-between gap-3 py-3">
-                  <span className="truncate text-sm text-white">{route.origin || 'Unknown'} → {route.destination || 'Unknown'}</span>
-                  <span className="shrink-0 text-xs text-gray-400">{route.bookings} bookings</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-5 rounded-xl border border-dashed border-border px-4 py-10 text-center text-sm text-gray-500">
-              {metrics.isError ? 'Route data could not be loaded.' : 'No completed checkout routes yet.'}
             </p>
           )}
         </article>

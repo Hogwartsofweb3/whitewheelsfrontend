@@ -1,0 +1,248 @@
+'use client';
+
+import { useId } from 'react';
+import type { MetricsSummary } from '@/lib/api/operations';
+import { formatCurrency } from '@/lib/utils';
+
+type TrendRow = MetricsSummary['trends'][number];
+type RouteRow = MetricsSummary['breakdowns']['topRoutes'][number];
+
+const STATUS_COLORS: Record<string, string> = {
+  draft: '#94a3b8',
+  pending_payment: '#fbbf24',
+  partially_paid: '#fb923c',
+  confirmed: '#60a5fa',
+  in_progress: '#a78bfa',
+  completed: '#34d399',
+  cancelled: '#f87171',
+  expired: '#64748b',
+};
+
+function shortPeriod(value: string) {
+  const date = new Date(`${value}T12:00:00+01:00`);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat('en-NG', { day: 'numeric', month: 'short', timeZone: 'Africa/Lagos' }).format(date);
+}
+
+function statusName(value: string) {
+  return value.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+export function RevenueTrendChart({
+  rows,
+  loading,
+  error,
+}: {
+  rows: TrendRow[];
+  loading: boolean;
+  error: boolean;
+}) {
+  const id = useId();
+  const width = 720;
+  const height = 250;
+  const left = 72;
+  const right = 18;
+  const top = 14;
+  const bottom = 32;
+  const plotWidth = width - left - right;
+  const plotHeight = height - top - bottom;
+  const maxValue = Math.max(1, ...rows.flatMap((row) => [row.collectedKobo, row.refundedKobo]));
+  const x = (index: number) => left + (rows.length === 1 ? plotWidth / 2 : (index / Math.max(1, rows.length - 1)) * plotWidth);
+  const y = (value: number) => top + plotHeight - (value / maxValue) * plotHeight;
+  const collectedPoints = rows.map((row, index) => `${x(index)},${y(row.collectedKobo)}`);
+  const refundedPoints = rows.map((row, index) => `${x(index)},${y(row.refundedKobo)}`);
+  const areaPath = rows.length
+    ? `M ${x(0)} ${top + plotHeight} L ${collectedPoints.join(' L ')} L ${x(rows.length - 1)} ${top + plotHeight} Z`
+    : '';
+  const linePath = (points: string[]) => points.length ? `M ${points.join(' L ')}` : '';
+  const tickValues = [0, 0.25, 0.5, 0.75, 1].map((fraction) => maxValue * fraction);
+  const labelIndexes = rows.length > 2 ? [0, Math.floor((rows.length - 1) / 2), rows.length - 1] : rows.map((_, index) => index);
+
+  return (
+    <article className="min-w-0 rounded-2xl border border-border bg-surface p-4 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="font-bold text-white">Revenue trend</h2>
+          <p className="mt-1 text-xs text-gray-500">Payments collected and refunds processed · last 30 days · NGN</p>
+        </div>
+        <div className="flex flex-wrap gap-3 text-xs text-gray-400">
+          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-gold" />Collected</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-rose-400" />Refunded</span>
+        </div>
+      </div>
+      {loading ? (
+        <div className="mt-5 h-56 animate-pulse rounded-xl bg-surface-raised" />
+      ) : rows.length ? (
+        <div className="mt-4 overflow-x-auto pb-2">
+          <svg
+            viewBox={`0 0 ${width} ${height}`}
+            role="img"
+            aria-labelledby={`${id}-title ${id}-description`}
+            className="h-56 w-full min-w-[560px] overflow-visible"
+            preserveAspectRatio="none"
+          >
+            <title id={`${id}-title`}>Revenue collected and refunds processed</title>
+            <desc id={`${id}-description`}>A daily line chart in Nigerian naira for the last 30 days.</desc>
+            <defs>
+              <linearGradient id={`${id}-area`} x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0%" stopColor="#ffaa00" stopOpacity="0.28" />
+                <stop offset="100%" stopColor="#ffaa00" stopOpacity="0.01" />
+              </linearGradient>
+            </defs>
+            {tickValues.map((value, index) => {
+              const yPosition = y(value);
+              return (
+                <g key={index}>
+                  <line x1={left} x2={width - right} y1={yPosition} y2={yPosition} stroke="#29303a" strokeDasharray={index === 0 ? undefined : '3 5'} />
+                  <text x={left - 10} y={yPosition + 4} textAnchor="end" fill="#77808e" fontSize="10">
+                    {new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', notation: 'compact', maximumFractionDigits: 1 }).format(value / 100)}
+                  </text>
+                </g>
+              );
+            })}
+            <path d={areaPath} fill={`url(#${id}-area)`} />
+            <path d={linePath(collectedPoints)} fill="none" stroke="#ffaa00" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            <path d={linePath(refundedPoints)} fill="none" stroke="#fb7185" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            {rows.map((row, index) => (
+              <g key={row.period}>
+                <circle cx={x(index)} cy={y(row.collectedKobo)} r="3.5" fill="#ffaa00" stroke="#111318" strokeWidth="2">
+                  <title>{`${row.period} · Collected ${formatCurrency(row.collectedKobo / 100)}`}</title>
+                </circle>
+                <circle cx={x(index)} cy={y(row.refundedKobo)} r="2.5" fill="#fb7185" stroke="#111318" strokeWidth="1.5">
+                  <title>{`${row.period} · Refunded ${formatCurrency(row.refundedKobo / 100)}`}</title>
+                </circle>
+              </g>
+            ))}
+            {labelIndexes.map((index) => (
+              <text key={index} x={x(index)} y={height - 7} textAnchor={index === 0 ? 'start' : index === rows.length - 1 ? 'end' : 'middle'} fill="#77808e" fontSize="10">
+                {shortPeriod(rows[index].period)}
+              </text>
+            ))}
+          </svg>
+        </div>
+      ) : (
+        <p className="mt-5 rounded-xl border border-dashed border-border px-4 py-10 text-center text-sm text-gray-500">
+          {error ? 'Revenue trend could not be loaded.' : 'No payment activity in this period yet.'}
+        </p>
+      )}
+    </article>
+  );
+}
+
+export function BookingStatusChart({
+  byStatus,
+  loading,
+  error,
+}: {
+  byStatus: Record<string, number>;
+  loading: boolean;
+  error: boolean;
+}) {
+  const entries = Object.entries(byStatus).filter(([, count]) => Number.isFinite(count) && count > 0);
+  const total = entries.reduce((sum, [, count]) => sum + count, 0);
+  const radius = 48;
+  const circumference = 2 * Math.PI * radius;
+  let offset = 0;
+
+  return (
+    <article className="min-w-0 rounded-2xl border border-border bg-surface p-4 sm:p-6">
+      <div>
+        <h2 className="font-bold text-white">Booking status</h2>
+        <p className="mt-1 text-xs text-gray-500">How requests are progressing</p>
+      </div>
+      {loading ? (
+        <div className="mt-5 h-48 animate-pulse rounded-xl bg-surface-raised" />
+      ) : total > 0 ? (
+        <div className="mt-5 grid items-center gap-4 sm:grid-cols-[150px_1fr]">
+          <svg viewBox="0 0 160 160" role="img" aria-label={`${total} bookings by status`} className="mx-auto h-36 w-36">
+            <circle cx="80" cy="80" r={radius} fill="none" stroke="#29303a" strokeWidth="16" />
+            {entries.map(([status, count]) => {
+              const length = (count / total) * circumference;
+              const currentOffset = offset;
+              offset += length;
+              return (
+                <circle
+                  key={status}
+                  cx="80"
+                  cy="80"
+                  r={radius}
+                  fill="none"
+                  stroke={STATUS_COLORS[status] ?? '#94a3b8'}
+                  strokeWidth="16"
+                  strokeDasharray={`${length} ${circumference - length}`}
+                  strokeDashoffset={-currentOffset}
+                  transform="rotate(-90 80 80)"
+                >
+                  <title>{`${statusName(status)}: ${count} bookings`}</title>
+                </circle>
+              );
+            })}
+            <text x="80" y="77" textAnchor="middle" fill="#f8fafc" fontSize="24" fontWeight="700">{total}</text>
+            <text x="80" y="96" textAnchor="middle" fill="#77808e" fontSize="10">bookings</text>
+          </svg>
+          <ul className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
+            {entries.map(([status, count]) => (
+              <li key={status} className="flex min-w-0 items-center gap-2 text-xs">
+                <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: STATUS_COLORS[status] ?? '#94a3b8' }} />
+                <span className="min-w-0 flex-1 truncate text-gray-400">{statusName(status)}</span>
+                <span className="font-semibold tabular-nums text-white">{count}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <p className="mt-5 rounded-xl border border-dashed border-border px-4 py-10 text-center text-sm text-gray-500">
+          {error ? 'Booking status could not be loaded.' : 'No bookings to display yet.'}
+        </p>
+      )}
+    </article>
+  );
+}
+
+export function PopularRoutesChart({
+  routes,
+  loading,
+  error,
+}: {
+  routes: RouteRow[];
+  loading: boolean;
+  error: boolean;
+}) {
+  const items = routes.slice(0, 6);
+  const maxBookings = Math.max(1, ...items.map((route) => route.bookings));
+  return (
+    <article className="min-w-0 rounded-2xl border border-border bg-surface p-4 sm:p-6">
+      <div>
+        <h2 className="font-bold text-white">Most requested routes</h2>
+        <p className="mt-1 text-xs text-gray-500">Bookings that reached checkout · last 30 days</p>
+      </div>
+      {loading ? (
+        <div className="mt-5 h-48 animate-pulse rounded-xl bg-surface-raised" />
+      ) : items.length ? (
+        <ol className="mt-5 space-y-4">
+          {items.map((route, index) => {
+            const label = `${route.origin || 'Unknown'} → ${route.destination || 'Unknown'}`;
+            return (
+              <li key={`${route.origin}-${route.destination}-${index}`}>
+                <div className="mb-1.5 flex items-center justify-between gap-3">
+                  <span className="min-w-0 truncate text-sm text-gray-200" title={label}>{label}</span>
+                  <span className="shrink-0 text-xs font-semibold tabular-nums text-white">{route.bookings}</span>
+                </div>
+                <div role="img" aria-label={`${route.bookings} bookings`} className="h-2 overflow-hidden rounded-full bg-surface-raised">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-gold/60 to-gold"
+                    style={{ width: `${Math.max(3, (route.bookings / maxBookings) * 100)}%` }}
+                  />
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      ) : (
+        <p className="mt-5 rounded-xl border border-dashed border-border px-4 py-10 text-center text-sm text-gray-500">
+          {error ? 'Route data could not be loaded.' : 'No checkout routes to display yet.'}
+        </p>
+      )}
+    </article>
+  );
+}

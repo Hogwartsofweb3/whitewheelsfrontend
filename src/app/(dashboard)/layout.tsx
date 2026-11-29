@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { CarFront, Menu } from 'lucide-react';
+import { CarFront, ChevronLeft, ChevronRight, Menu } from 'lucide-react';
 import { useAuthStore } from '@/store/auth';
 import { Sidebar } from '@/components/layout/Sidebar';
-import { ROUTES } from '@/lib/constants';
+import { isBackOfficeRole, ROUTES } from '@/lib/constants';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 
 function currentPageTitle(pathname: string) {
@@ -19,16 +19,18 @@ function currentPageTitle(pathname: string) {
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { isAuthenticated, isLoading } = useAuthStore();
+  const { isAuthenticated, isLoading, user } = useAuthStore();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const redirectToOperations = pathname === ROUTES.DASHBOARD && isBackOfficeRole(user?.role);
 
   useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
-      router.replace(ROUTES.LOGIN);
-    }
-  }, [isAuthenticated, isLoading, router]);
+    if (isLoading) return;
+    if (!isAuthenticated) router.replace(ROUTES.LOGIN);
+    else if (redirectToOperations) router.replace(ROUTES.ADMIN);
+  }, [isAuthenticated, isLoading, redirectToOperations, router]);
 
-  if (isLoading) {
+  if (isLoading || redirectToOperations) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-surface-dark">
         <div className="h-9 w-9 animate-spin rounded-full border-2 border-gold/20 border-t-gold" />
@@ -46,7 +48,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       />
       {/* Desktop sidebar */}
       <div className="fixed left-0 top-0 z-40 hidden h-dvh lg:block">
-        <Sidebar />
+        <Sidebar collapsed={sidebarCollapsed} />
       </div>
 
       {/* Mobile overlay sidebar */}
@@ -65,7 +67,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       )}
 
       {/* Main content */}
-      <div className="relative z-10 flex min-h-screen min-w-0 flex-1 flex-col lg:ml-[272px]">
+      <div className={`relative z-10 flex min-h-screen min-w-0 flex-1 flex-col transition-[margin] duration-200 ${sidebarCollapsed ? 'lg:ml-20' : 'lg:ml-[272px]'}`}>
         {/* Mobile top bar */}
         <div className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-surface/90 px-4 py-3 backdrop-blur-xl lg:hidden">
           <button
@@ -84,13 +86,21 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </div>
 
         <header className="hidden h-[72px] items-center justify-between border-b border-border/80 bg-surface/40 px-8 backdrop-blur lg:flex">
-          <div>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
+              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-expanded={!sidebarCollapsed}
+              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              className="hidden h-9 w-9 items-center justify-center rounded-lg border border-border bg-surface-raised text-gray-400 transition-colors hover:border-gold/40 hover:text-white lg:inline-flex"
+            >
+              {sidebarCollapsed ? <ChevronRight size={17} /> : <ChevronLeft size={17} />}
+            </button>
+            <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-gray-600">Passenger workspace</p>
             <p className="mt-1 text-sm font-semibold text-white">{currentPageTitle(pathname)}</p>
-          </div>
-          <div className="flex items-center gap-2 rounded-full border border-border bg-surface/80 px-3 py-2 text-xs font-medium text-gray-400">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-            Secure account
+            </div>
           </div>
         </header>
 

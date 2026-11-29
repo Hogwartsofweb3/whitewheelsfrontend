@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { refreshSession } from '@/lib/api/client';
 import { useAuthStore } from '@/store/auth';
+import { getRoleHomeRoute, isBackOfficeRole, ROUTES } from '@/lib/constants';
 
 /** Only same-app paths, so `next` can't send users to another site. */
 function safeNext(value: string | null): string {
@@ -32,7 +33,12 @@ export default function AuthCallbackPage() {
         return;
       }
       setAuth(result);
-      router.replace(next);
+      const requestedDashboard = next === ROUTES.DASHBOARD
+        || next.startsWith(`${ROUTES.DASHBOARD}?`)
+        || next.startsWith(`${ROUTES.DASHBOARD}#`);
+      router.replace(isBackOfficeRole(result.user.role) && requestedDashboard
+        ? getRoleHomeRoute(result.user.role)
+        : next);
     });
   }, [router, setAuth]);
 

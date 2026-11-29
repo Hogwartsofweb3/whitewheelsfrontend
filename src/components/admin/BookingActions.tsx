@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Check, CircleDollarSign, CreditCard, FileEdit, RefreshCw, ShieldAlert } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { DateTimePicker } from '@/components/ui/DateTimePicker';
 import {
   adjustAdminBookingPrice,
   issueAdminRefund,
@@ -56,17 +57,23 @@ export function BookingActions({ detail }: { detail: AdminBookingDetail }) {
   const onError = (error: unknown) => toast.error(extractApiError(error));
 
   const update = useMutation({
-    mutationFn: () => updateAdminBooking(booking.id, {
-      pickupLocation: route.pickupLocation.trim(),
-      dropoffLocation: route.dropoffLocation.trim(),
-      originState: route.originState,
-      destinationState: route.destinationState,
-      pickupDate: new Date(route.pickupDate).toISOString(),
-      ...(route.returnDate ? { returnDate: new Date(route.returnDate).toISOString() } : { returnDate: null }),
-      groupSize: Number(route.groupSize),
-      quantity: Number(route.quantity),
-      passengerCountConfirmed: true,
-    }),
+    mutationFn: () => {
+      if (!route.pickupDate) throw new Error('Choose a pickup date and time');
+      if (booking.tripType !== 'one_way' && !route.returnDate) {
+        throw new Error('Choose a return date and time');
+      }
+      return updateAdminBooking(booking.id, {
+        pickupLocation: route.pickupLocation.trim(),
+        dropoffLocation: route.dropoffLocation.trim(),
+        originState: route.originState,
+        destinationState: route.destinationState,
+        pickupDate: new Date(route.pickupDate).toISOString(),
+        ...(route.returnDate ? { returnDate: new Date(route.returnDate).toISOString() } : { returnDate: null }),
+        groupSize: Number(route.groupSize),
+        quantity: Number(route.quantity),
+        passengerCountConfirmed: true,
+      });
+    },
     onSuccess: onSuccess('Draft booking updated'),
     onError,
   });
@@ -145,8 +152,8 @@ export function BookingActions({ detail }: { detail: AdminBookingDetail }) {
             <label className="text-xs text-gray-400">Destination state<input required value={route.destinationState} onChange={(event) => setRoute({ ...route, destinationState: event.target.value })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
             <label className="text-xs text-gray-400 sm:col-span-2">Pickup address<input required value={route.pickupLocation} onChange={(event) => setRoute({ ...route, pickupLocation: event.target.value })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
             <label className="text-xs text-gray-400 sm:col-span-2">Destination address<input required value={route.dropoffLocation} onChange={(event) => setRoute({ ...route, dropoffLocation: event.target.value })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
-            <label className="text-xs text-gray-400">Pickup date<input required type="datetime-local" value={route.pickupDate} onChange={(event) => setRoute({ ...route, pickupDate: event.target.value })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
-            {booking.tripType !== 'one_way' && <label className="text-xs text-gray-400">Return date<input type="datetime-local" value={route.returnDate} onChange={(event) => setRoute({ ...route, returnDate: event.target.value })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>}
+            <DateTimePicker label="Pickup date and time" value={route.pickupDate} onChange={(value) => setRoute({ ...route, pickupDate: value ?? '' })} />
+            {booking.tripType !== 'one_way' && <DateTimePicker label="Return date and time" value={route.returnDate} minValue={route.pickupDate} onChange={(value) => setRoute({ ...route, returnDate: value ?? '' })} />}
             <label className="text-xs text-gray-400">Passengers<input required type="number" min={1} max={10000} value={route.groupSize} onChange={(event) => setRoute({ ...route, groupSize: event.target.value })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
             <label className="text-xs text-gray-400">Vehicle quantity<input required type="number" min={1} max={1000} value={route.quantity} onChange={(event) => setRoute({ ...route, quantity: event.target.value })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
             <button type="submit" disabled={update.isPending} className="inline-flex items-center justify-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"><RefreshCw size={13} /> Save draft</button>
