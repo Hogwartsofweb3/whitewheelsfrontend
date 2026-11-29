@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, Calendar, Car, CarFront, Package, User, UsersRound, Shield, LogOut } from 'lucide-react';
+import { LayoutDashboard, Calendar, Car, Package, User, UsersRound, Shield, LogOut } from 'lucide-react';
 import { useAuthStore } from '@/store/auth';
 import { useAuth } from '@/hooks/useAuth';
 import { getInitials } from '@/lib/utils';
@@ -9,6 +9,7 @@ import { ROUTES } from '@/lib/constants';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { WorkspaceNavLink } from '@/components/layout/WorkspaceNavLink';
 import type { UserRole } from '@/types/user';
+import { BrandLogo } from '@/components/ui/BrandLogo';
 
 const NAV = [
   { label: 'Dashboard', href: ROUTES.DASHBOARD, icon: LayoutDashboard },
@@ -35,8 +36,8 @@ export function Sidebar({ onClose, collapsed = false }: { onClose?: () => void; 
   return (
     <aside className={`flex h-dvh min-h-0 flex-col overflow-hidden border-r border-border bg-surface/95 backdrop-blur-xl ${collapsed ? 'w-20' : 'w-[272px]'}`}>
       <div className={`flex h-[72px] shrink-0 items-center border-b border-border ${collapsed ? 'justify-center px-2' : 'gap-3 px-5'}`}>
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold/10 text-gold" aria-hidden="true">
-          <CarFront size={22} strokeWidth={1.8} />
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-raised ring-1 ring-inset ring-border" aria-hidden="true">
+          <BrandLogo size={28} className="text-white" />
         </span>
         {!collapsed && <span className="min-w-0">
           <span className="block text-base font-bold tracking-tight text-white">White Wheels</span>
