@@ -24,6 +24,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { getInitials } from '@/lib/utils';
 import { WorkspaceNavLink } from '@/components/layout/WorkspaceNavLink';
+import { FullPageLoader } from '@/components/ui/BrandLoader';
 
 const ADMIN_NAV = [
   { label: 'Overview', href: '/admin', icon: LayoutDashboard },
@@ -57,7 +58,7 @@ function AdminNavigation({
   onNavigate?: () => void;
 }) {
   return (
-    <nav aria-label="Admin navigation" className={`min-h-0 flex-1 space-y-1 overflow-y-auto py-5 ${collapsed ? 'px-2' : 'px-3'}`}>
+    <nav aria-label="Admin navigation" className={`scrollbar-hidden min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain py-5 ${collapsed ? 'px-2' : 'px-3'}`}>
       {!collapsed && <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-gray-600">Workspace</p>}
       {ADMIN_NAV.filter(({ href }) => (
         (href !== '/admin/users' || canManageUsers) &&
@@ -106,9 +107,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     (!canManageUsers && pathname.startsWith('/admin/users'))
   ) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-surface-dark">
-        <div className="h-9 w-9 animate-spin rounded-full border-2 border-gold/20 border-t-gold" />
-      </div>
+      <FullPageLoader label="Loading operations…" />
     );
   }
 
@@ -245,7 +244,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           </Link>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
       </div>
     </div>
   );

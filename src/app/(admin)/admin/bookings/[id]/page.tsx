@@ -128,7 +128,7 @@ export default function AdminBookingDetailPage() {
         </div>
       </section>
 
-      <div className="grid gap-5 xl:grid-cols-[1.15fr_0.85fr]">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
         <div className="space-y-5">
           <section className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
             <SectionTitle icon={MapPin} title="Trip requirements" detail="Route, passenger count, schedule and requested fleet" />

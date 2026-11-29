@@ -90,6 +90,10 @@ html[data-theme-transition='to-dark']::view-transition-new(root) { z-index: 1; }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 
+/* The app only scrolls vertically. `clip` (not `hidden`) keeps sticky headers working. */
+html, body { max-width: 100%; overflow-x: clip; }
+img, svg, video, canvas { max-width: 100%; }
+
 body {
   background: rgb(var(--bg));
   color: rgb(var(--fg));
@@ -157,3 +161,66 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .ww-roll, .ww-road { animation: none; }
 }
+
+/* ─── Brand loader: chevrons cascade upward, halo breathes, track sweeps ── */
+.ww-chevron {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0.18;
+  animation: ww-chevron 1.35s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+.ww-logo-animated .ww-chevron:nth-of-type(1) { animation-delay: 0s; }
+.ww-logo-animated .ww-chevron:nth-of-type(2) { animation-delay: 0.16s; }
+.ww-logo-animated .ww-chevron:nth-of-type(3) { animation-delay: 0.32s; }
+@keyframes ww-chevron {
+  0%   { opacity: 0.18; transform: translateY(4px); }
+  35%  { opacity: 1;    transform: translateY(0); }
+  70%  { opacity: 1;    transform: translateY(0); }
+  100% { opacity: 0.18; transform: translateY(-3px); }
+}
+
+.ww-halo {
+  background: radial-gradient(circle, rgb(var(--gold) / 0.22) 0%, rgb(var(--gold) / 0.06) 45%, transparent 70%);
+  animation: ww-halo 2.7s ease-in-out infinite;
+}
+@keyframes ww-halo {
+  0%, 100% { transform: scale(0.85); opacity: 0.55; }
+  50%      { transform: scale(1.08); opacity: 1; }
+}
+
+.ww-track {
+  position: relative;
+  display: block;
+  width: 112px;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: rgb(var(--gold) / 0.14);
+}
+.ww-track::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, rgb(var(--gold)), transparent);
+  animation: ww-track 1.35s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+@keyframes ww-track {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(250%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ww-chevron { animation: ww-chevron-calm 2.4s ease-in-out infinite; transform: none; }
+  .ww-halo { animation: none; opacity: 0.7; }
+  .ww-track::after { animation: none; width: 100%; opacity: 0.5; }
+}
+@keyframes ww-chevron-calm {
+  0%, 100% { opacity: 0.55; }
+  50%      { opacity: 1; }
+}
+
+/* Scrollable without a visible scrollbar (sidebars). Wheel, touch and keyboard still scroll. */
+.scrollbar-hidden { scrollbar-width: none; -ms-overflow-style: none; }
+.scrollbar-hidden::-webkit-scrollbar { display: none; width: 0; height: 0; }

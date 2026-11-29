@@ -8,24 +8,7 @@ import { ROUTES } from '@/lib/constants';
 import { usePlatformStats } from '@/hooks/usePlatformStats';
 import { FleetShowcase } from '@/components/landing/FleetShowcase';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
-
-/* ─── Logo SVG ─────────────────────────────────────────────── */
-function WhiteWheelsLogo({ className = '', size = 32 }: { className?: string; size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
-      {/* Left bar */}
-      <rect x="8" y="25" width="18" height="58" rx="3" fill="currentColor" transform="rotate(-8 8 25)" />
-      {/* Right bar */}
-      <rect x="74" y="25" width="18" height="58" rx="3" fill="currentColor" transform="rotate(8 74 25)" />
-      {/* Top chevron */}
-      <path d="M28 20 L50 10 L72 20 L66 28 L50 20 L34 28 Z" fill="#FFAA00" />
-      {/* Mid chevron */}
-      <path d="M28 38 L50 28 L72 38 L66 46 L50 38 L34 46 Z" fill="#FFAA00" />
-      {/* Bottom chevron */}
-      <path d="M34 56 L50 46 L66 56 L62 64 L50 56 L38 64 Z" fill="#FFAA00" />
-    </svg>
-  );
-}
+import { BrandLogo } from '@/components/ui/BrandLogo';
 
 /* ─── Road Lines ────────────────────────────────────────────── */
 function RoadLines() {
@@ -178,7 +161,7 @@ function Navbar() {
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 md:py-4 flex items-center justify-between gap-4">
         <Link href="/" className="flex items-center gap-2 sm:gap-3 shrink-0">
-          <WhiteWheelsLogo size={32} />
+          <BrandLogo size={32} />
           <span className="text-white font-bold text-lg sm:text-xl tracking-tight whitespace-nowrap">White Wheels</span>
         </Link>
 
@@ -413,7 +396,7 @@ function Footer() {
     <footer id="contact" className="bg-surface-dark border-t border-border py-12 px-6">
       <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
         <Link href="/" aria-label="White Wheels home" className="flex items-center gap-3">
-          <WhiteWheelsLogo size={28} />
+          <BrandLogo size={28} />
           <span className="text-white font-bold">White Wheels</span>
         </Link>
         <p className="text-gray-500 text-sm">© 2026 White Wheels (Transports). All rights reserved.</p>

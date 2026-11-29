@@ -104,7 +104,7 @@ function ImageGallery({ vehicle, refresh }: { vehicle: VehicleTypeSummary; refre
       </div>
 
       {canManageImages && (
-        <div className="mt-4 grid gap-3 rounded-xl border border-border bg-surface-raised/40 p-4 sm:grid-cols-[1fr_150px_1fr_auto]">
+        <div className="mt-4 grid gap-3 rounded-xl border border-border bg-surface-raised/40 p-4 sm:grid-cols-[minmax(0,1fr)_150px_minmax(0,1fr)_auto]">
           <input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" onChange={(event) => setFile(event.target.files?.[0] ?? null)} className="min-w-0 text-xs text-gray-400 file:mr-3 file:rounded-lg file:border-0 file:bg-surface file:px-3 file:py-2 file:text-xs file:font-semibold file:text-white" aria-label="Select vehicle image" />
           <input value={altText} onChange={(event) => setAltText(event.target.value)} maxLength={250} placeholder="Image description" className="rounded-lg border border-border bg-surface px-3 py-2 text-xs text-white placeholder:text-gray-600" />
           <span className="self-center text-xs text-gray-500">{file ? `${file.name} · ${(file.size / 1024 / 1024).toFixed(1)} MB` : 'JPG, PNG or WebP; server enforces size limit'}</span>
@@ -339,7 +339,7 @@ export default function FleetManagementPage() {
                       </button>
                     </div>
                   </div>
-                  <div className="mt-5 grid gap-3 rounded-xl border border-border bg-surface-raised/40 p-4 sm:grid-cols-[1fr_auto_auto] sm:items-end">
+                  <div className="mt-5 grid gap-3 rounded-xl border border-border bg-surface-raised/40 p-4 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-end">
                     <label className="text-xs font-semibold text-gray-400">
                       Maximum fleet per day <span className="font-normal text-gray-600">(blank = unlimited)</span>
                       <input type="text" inputMode="numeric" pattern="[0-9]*" maxLength={5} placeholder="e.g. 4" value={limitValue} onChange={(event) => setEditingMax((current) => ({ ...current, [vehicle.id]: event.target.value.replace(/\D/g, '') }))} aria-label={`${vehicle.name} fleet limit`} className="mt-2 block w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-white placeholder:text-gray-600 sm:max-w-64" />

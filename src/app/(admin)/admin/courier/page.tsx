@@ -88,7 +88,7 @@ export default function AdminCourierRequestsPage() {
           <ul className="divide-y divide-border">
             {data.items.map((request) => (
               <li key={request.id} className="p-5 sm:p-6">
-                <div className="grid gap-5 xl:grid-cols-[1fr_0.85fr]">
+                <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)]">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold text-white">Request {request.id.slice(-8).toUpperCase()}</span>

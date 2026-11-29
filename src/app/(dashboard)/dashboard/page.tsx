@@ -103,7 +103,7 @@ export default function DashboardPage() {
     <div className="mx-auto max-w-7xl space-y-8">
       <section className="relative isolate overflow-hidden rounded-3xl border border-border bg-surface">
         <div className="pointer-events-none absolute -right-20 -top-32 -z-10 h-80 w-80 rounded-full bg-gold/10 blur-3xl" />
-        <div className="grid gap-8 p-6 sm:p-8 lg:grid-cols-[1.4fr_0.8fr] lg:items-center lg:p-10">
+        <div className="grid gap-8 p-6 sm:p-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)] lg:items-center lg:p-10">
           <div>
             <p className="text-sm font-semibold uppercase tracking-[0.18em] text-gold">Your travel hub</p>
             <h1 className="mt-3 text-3xl font-black tracking-tight text-white sm:text-4xl">

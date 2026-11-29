@@ -167,16 +167,16 @@ export default function AdminUsersPage() {
 
       {/* Table */}
       <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-xl shadow-black/10">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-left text-sm text-white">
+        <div>
+          <table className="w-full text-left text-sm text-white">
             <thead className="border-b border-border bg-surface-raised/70 text-[11px] uppercase tracking-wider text-gray-500">
               <tr>
-                <th className="px-5 py-4">Account</th>
-                <th className="px-5 py-4">Phone</th>
-                <th className="px-5 py-4">Role</th>
-                <th className="px-5 py-4">Status</th>
-                <th className="px-5 py-4">Joined</th>
-                <th className="px-5 py-4 text-right">Actions</th>
+                <th className="px-3 py-4 sm:px-5">Account</th>
+                <th className="hidden px-5 py-4 lg:table-cell">Phone</th>
+                <th className="hidden px-5 py-4 sm:table-cell">Role</th>
+                <th className="px-3 py-4 sm:px-5">Status</th>
+                <th className="hidden px-5 py-4 xl:table-cell">Joined</th>
+                <th className="px-3 py-4 text-right sm:px-5">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -191,23 +191,25 @@ export default function AdminUsersPage() {
               ) : data?.items?.length ? (
                 data.items.map((u: User) => (
                   <tr key={u.id} className="transition-colors hover:bg-surface-raised/50">
-                    <td className="px-5 py-4">
-                      <div className="font-semibold text-white">{u.fullName}</div>
-                      <div className="mt-0.5 text-xs text-gray-500">{u.email}</div>
+                    <td className="min-w-0 px-3 py-4 sm:px-5">
+                      <div className="break-words font-semibold text-white">{u.fullName}</div>
+                      <div className="mt-0.5 break-all text-xs text-gray-500">{u.email}</div>
+                      <div className="mt-1 text-xs text-gray-500 lg:hidden">{u.phone || 'No phone'}</div>
+                      <div className="mt-1.5 sm:hidden"><Badge variant={u.role} /></div>
                     </td>
-                    <td className="px-5 py-4 text-gray-400">
+                    <td className="hidden px-5 py-4 text-gray-400 lg:table-cell">
                       {u.phone || '—'}
                     </td>
-                    <td className="px-5 py-4">
+                    <td className="hidden px-5 py-4 sm:table-cell">
                       <Badge variant={u.role} />
                     </td>
-                    <td className="px-5 py-4">
+                    <td className="px-3 py-4 sm:px-5">
                       <Badge variant={u.status} />
                     </td>
-                    <td className="px-5 py-4 text-xs text-gray-500">
+                    <td className="hidden px-5 py-4 text-xs text-gray-500 xl:table-cell">
                       {new Date(u.createdAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}
                     </td>
-                    <td className="space-x-3 px-5 py-4 text-right">
+                    <td className="px-3 py-4 text-right sm:px-5"><div className="flex flex-col items-end gap-2 sm:flex-row sm:justify-end sm:gap-3">
                       {isAdmin && (
                         <button
                           onClick={() => {
@@ -230,6 +232,7 @@ export default function AdminUsersPage() {
                       >
                         Access
                       </button>
+                    </div>
                     </td>
                   </tr>
                 ))

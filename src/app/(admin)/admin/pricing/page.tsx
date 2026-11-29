@@ -255,16 +255,16 @@ export default function PricingManagementPage() {
         ) : distances.isError ? (
           <p className="mt-4 rounded-xl border border-red-400/20 p-4 text-sm text-red-200">Unable to load distances: {extractApiError(distances.error)}</p>
         ) : (
-          <div className="mt-3 overflow-x-auto rounded-xl border border-border">
-            <table className="w-full min-w-[560px] text-left text-sm">
-              <thead className="bg-surface-raised text-xs uppercase tracking-wide text-gray-500"><tr><th className="px-4 py-3">Origin</th><th className="px-4 py-3">Destination</th><th className="px-4 py-3">Distance</th><th className="px-4 py-3">Source</th></tr></thead>
+          <div className="mt-3 overflow-hidden rounded-xl border border-border">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-surface-raised text-xs uppercase tracking-wide text-gray-500"><tr><th className="px-2.5 py-3 sm:px-4">Origin</th><th className="px-2.5 py-3 sm:px-4">Destination</th><th className="px-2.5 py-3 sm:px-4">Distance</th><th className="hidden px-4 py-3 sm:table-cell">Source</th></tr></thead>
               <tbody className="divide-y divide-border">
                 {visibleDistances.map((distance) => (
                   <tr key={`${distance.originState}-${distance.destinationState}`} className="text-gray-300">
-                    <td className="px-4 py-3">{stateName(distance.originState)}</td>
-                    <td className="px-4 py-3">{stateName(distance.destinationState)}</td>
-                    <td className="px-4 py-3 font-semibold text-white">{distance.distanceKm.toLocaleString()} km</td>
-                    <td className="px-4 py-3 text-xs text-gray-500">{distance.approximate ? 'Seed estimate' : 'Admin verified'}</td>
+                    <td className="px-2.5 py-3 sm:px-4">{stateName(distance.originState)}</td>
+                    <td className="px-2.5 py-3 sm:px-4">{stateName(distance.destinationState)}</td>
+                    <td className="px-2.5 py-3 sm:px-4 font-semibold text-white">{distance.distanceKm.toLocaleString()} km</td>
+                    <td className="hidden px-4 py-3 text-xs text-gray-500 sm:table-cell">{distance.approximate ? 'Seed estimate' : 'Admin verified'}</td>
                   </tr>
                 ))}
                 {!visibleDistances.length && <tr><td colSpan={4} className="px-4 py-8 text-center text-sm text-gray-500">No matching distance rows.</td></tr>}

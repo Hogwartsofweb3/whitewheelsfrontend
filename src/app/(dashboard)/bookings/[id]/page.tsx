@@ -206,7 +206,7 @@ export default function BookingDetailPage() {
         </div>
       </section>
 
-      <div className="grid gap-5 lg:grid-cols-[1.05fr_0.95fr]">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
         <section className="space-y-5">
           <article className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
             <div className="flex items-center gap-3">

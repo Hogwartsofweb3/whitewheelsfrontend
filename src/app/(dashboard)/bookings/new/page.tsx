@@ -191,7 +191,7 @@ function Step2() {
       )}
 
       {selectedVehicle && selectedDetails.data && (
-        <div className="grid gap-4 rounded-2xl border border-border bg-surface p-4 sm:grid-cols-[180px_1fr]">
+        <div className="grid gap-4 rounded-2xl border border-border bg-surface p-4 sm:grid-cols-[180px_minmax(0,1fr)]">
           {images.data?.exterior[0] ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={images.data.exterior[0].secure_url} alt={images.data.exterior[0].alt_text} className="h-32 w-full rounded-xl object-cover sm:h-full" />

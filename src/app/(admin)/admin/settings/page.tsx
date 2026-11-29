@@ -68,7 +68,7 @@ export default function SettingsPage() {
         </p>
       </section>
 
-      <div className="grid gap-5 lg:grid-cols-[250px_1fr]">
+      <div className="grid gap-5 lg:grid-cols-[250px_minmax(0,1fr)]">
         <nav aria-label="Settings groups" className="h-fit space-y-1 rounded-2xl border border-border bg-surface p-3">
           {GROUPS.filter((item) => item.key !== 'permissions' || isAdmin).map((item) => (
             <button
@@ -86,7 +86,7 @@ export default function SettingsPage() {
           ))}
         </nav>
 
-        <section className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
+        <section className="min-w-0 rounded-2xl border border-border bg-surface p-4 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-bold text-white">{group.label}</h2>

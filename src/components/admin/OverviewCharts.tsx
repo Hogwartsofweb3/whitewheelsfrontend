@@ -73,12 +73,12 @@ export function RevenueTrendChart({
       {loading ? (
         <div className="mt-5 h-56 animate-pulse rounded-xl bg-surface-raised" />
       ) : rows.length ? (
-        <div className="mt-4 overflow-x-auto pb-2">
+        <div className="mt-4 pb-2">
           <svg
             viewBox={`0 0 ${width} ${height}`}
             role="img"
             aria-labelledby={`${id}-title ${id}-description`}
-            className="h-56 w-full min-w-[560px] overflow-visible"
+            className="h-56 w-full overflow-visible"
             preserveAspectRatio="none"
           >
             <title id={`${id}-title`}>Revenue collected and refunds processed</title>
@@ -153,7 +153,7 @@ export function BookingStatusChart({
       {loading ? (
         <div className="mt-5 h-48 animate-pulse rounded-xl bg-surface-raised" />
       ) : total > 0 ? (
-        <div className="mt-5 grid items-center gap-4 sm:grid-cols-[150px_1fr]">
+        <div className="mt-5 grid items-center gap-4 sm:grid-cols-[150px_minmax(0,1fr)]">
           <svg viewBox="0 0 160 160" role="img" aria-label={`${total} bookings by status`} className="mx-auto h-36 w-36">
             <circle cx="80" cy="80" r={radius} fill="none" stroke="#29303a" strokeWidth="16" />
             {entries.map(([status, count]) => {

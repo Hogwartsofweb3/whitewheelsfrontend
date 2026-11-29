@@ -136,7 +136,7 @@ function CourierCard() {
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
       transition={{ duration: 0.45, delay: 0.25 }}
-      className="group mt-5 grid overflow-hidden rounded-2xl border border-border bg-surface transition-colors hover:border-gold/40 md:grid-cols-[220px_1fr_auto]"
+      className="group mt-5 grid overflow-hidden rounded-2xl border border-border bg-surface transition-colors hover:border-gold/40 md:grid-cols-[220px_minmax(0,1fr)_auto]"
     >
       <div className="relative h-32 overflow-hidden md:h-full md:min-h-[8rem]">
         <VehicleScene kind="courier" />

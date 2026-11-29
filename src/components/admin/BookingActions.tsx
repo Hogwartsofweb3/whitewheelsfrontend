@@ -162,7 +162,7 @@ export function BookingActions({ detail }: { detail: AdminBookingDetail }) {
       )}
 
       {canChangeStatus && (
-        <form onSubmit={(event) => { event.preventDefault(); changeStatus.mutate(); }} className="grid gap-3 border-t border-border pt-4 sm:grid-cols-[1fr_1.5fr_auto] sm:items-end">
+        <form onSubmit={(event) => { event.preventDefault(); changeStatus.mutate(); }} className="grid gap-3 border-t border-border pt-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto] sm:items-end">
           <label className="text-xs text-gray-400">Set status<select value={status} onChange={(event) => setStatus(event.target.value as typeof status)} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white">{statusOptions.map((item) => <option key={item} value={item}>{item.replaceAll('_', ' ')}</option>)}</select></label>
           <label className="text-xs text-gray-400">Reason<input required minLength={3} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Add a reason for the audit record" className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
           {status === 'cancelled' && privileged && <label className="text-xs text-gray-400">Refund override (NGN, optional)<input type="number" min="0" step="0.01" value={refundOverride} onChange={(event) => setRefundOverride(event.target.value)} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>}

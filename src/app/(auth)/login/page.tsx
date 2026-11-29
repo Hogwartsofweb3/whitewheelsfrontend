@@ -12,6 +12,7 @@ import { extractApiError } from '@/lib/api/client';
 import { ROUTES } from '@/lib/constants';
 import { AuthDivider, GOOGLE_LOGIN_ERRORS, GoogleAuthButton } from '@/components/auth/GoogleAuthButton';
 import { usePlatformStats } from '@/hooks/usePlatformStats';
+import { InlineLoader } from '@/components/ui/BrandLoader';
 
 const schema = z.object({
   email: z.email('Enter a valid email'),
@@ -124,7 +125,7 @@ export default function LoginPage() {
 
             <button type="submit" disabled={loading}
               className="w-full bg-gold text-black font-bold py-3.5 rounded-xl hover:bg-yellow-400 transition-colors flex items-center justify-center gap-2 disabled:opacity-60">
-              {loading ? <span className="w-5 h-5 border-2 border-black/30 border-t-black rounded-full animate-spin" /> : <>Sign In <ChevronRight size={18} /></>}
+              {loading ? <InlineLoader size={22} className="text-black" /> : <>Sign In <ChevronRight size={18} /></>}
             </button>
           </form>
 

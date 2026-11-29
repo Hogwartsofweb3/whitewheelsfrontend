@@ -464,7 +464,7 @@ function PricingEditor({
       <Section title="Busy-season dates" description="Add dates when the busy-season price multiplier should apply each year.">
         <div className="space-y-3">
           {peakPeriods.map((period, index) => (
-            <div key={`peak-${index}`} className="grid gap-3 rounded-xl border border-border p-3 sm:grid-cols-2 xl:grid-cols-[1fr_0.7fr_0.7fr_1.5fr_auto]">
+            <div key={`peak-${index}`} className="grid gap-3 rounded-xl border border-border p-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.7fr)_minmax(0,0.7fr)_minmax(0,1.5fr)_auto]">
               <SelectField label="Month" value={String(asNumber(period.month, 1))} options={monthOptions} onChange={(next) => updatePeakPeriod(index, 'month', Number(next))} />
               <NumberField label="Starts on day" value={asNumber(period.fromDay, 1)} min={1} max={asNumber(period.toDay, 31)} onChange={(next) => updatePeakPeriod(index, 'fromDay', next)} />
               <NumberField label="Ends on day" value={asNumber(period.toDay, 1)} min={asNumber(period.fromDay, 1)} max={31} onChange={(next) => updatePeakPeriod(index, 'toDay', next)} />
@@ -502,7 +502,7 @@ function HolidayRulesEditor({
           <h4 className="mb-3 text-sm font-medium text-white">Same date every year</h4>
           <div className="space-y-3">
             {fixed.map((rule, index) => (
-              <div key={`fixed-${index}`} className="grid gap-3 rounded-xl border border-border p-3 sm:grid-cols-[1fr_0.7fr_1.5fr_auto]">
+              <div key={`fixed-${index}`} className="grid gap-3 rounded-xl border border-border p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.7fr)_minmax(0,1.5fr)_auto]">
                 <SelectField label="Month" value={String(asNumber(rule.month, 1))} options={monthOptions} onChange={(next) => update('fixed', fixed.map((item, itemIndex) => itemIndex === index ? { ...item, month: Number(next) } : item))} />
                 <NumberField label="Day" value={asNumber(rule.day, 1)} min={1} max={31} onChange={(next) => update('fixed', fixed.map((item, itemIndex) => itemIndex === index ? { ...item, day: next } : item))} />
                 <TextField label="Holiday name" value={asString(rule.label)} maxLength={100} onChange={(next) => update('fixed', fixed.map((item, itemIndex) => itemIndex === index ? { ...item, label: next } : item))} />
@@ -517,7 +517,7 @@ function HolidayRulesEditor({
           <h4 className="mb-3 text-sm font-medium text-white">Easter-related holidays</h4>
           <div className="space-y-3">
             {easter.map((rule, index) => (
-              <div key={`easter-${index}`} className="grid gap-3 rounded-xl border border-border p-3 sm:grid-cols-[1fr_1.5fr_auto]">
+              <div key={`easter-${index}`} className="grid gap-3 rounded-xl border border-border p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto]">
                 <NumberField label="Days from Easter Sunday" value={asNumber(rule.offsetDays)} min={-60} max={60} onChange={(next) => update('easter', easter.map((item, itemIndex) => itemIndex === index ? { ...item, offsetDays: next } : item))} help="Use a negative number for days before Easter." />
                 <TextField label="Holiday name" value={asString(rule.label)} maxLength={100} onChange={(next) => update('easter', easter.map((item, itemIndex) => itemIndex === index ? { ...item, label: next } : item))} />
                 <button type="button" onClick={() => update('easter', easter.filter((_, itemIndex) => itemIndex !== index))} aria-label={`Remove ${asString(rule.label, 'Easter holiday')}`} className="mt-auto inline-flex h-11 items-center justify-center rounded-lg border border-border px-3 text-gray-400 transition-colors hover:border-red-400/40 hover:text-red-200"><Trash2 size={16} /></button>
@@ -532,7 +532,7 @@ function HolidayRulesEditor({
           <p className="mb-3 text-xs text-gray-500">The platform calculates these dates using the Hijri calendar. Extra days allow for public holidays that span more than one day.</p>
           <div className="space-y-3">
             {islamic.map((rule, index) => (
-              <div key={`islamic-${index}`} className="grid gap-3 rounded-xl border border-border p-3 sm:grid-cols-2 xl:grid-cols-[1fr_0.7fr_0.7fr_1.3fr_auto]">
+              <div key={`islamic-${index}`} className="grid gap-3 rounded-xl border border-border p-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.7fr)_minmax(0,0.7fr)_minmax(0,1.3fr)_auto]">
                 <SelectField label="Hijri month" value={String(asNumber(rule.hijriMonth, 1))} options={hijriMonthOptions} onChange={(next) => update('islamic', islamic.map((item, itemIndex) => itemIndex === index ? { ...item, hijriMonth: Number(next) } : item))} />
                 <NumberField label="Day of month" value={asNumber(rule.hijriDay, 1)} min={1} max={30} onChange={(next) => update('islamic', islamic.map((item, itemIndex) => itemIndex === index ? { ...item, hijriDay: next } : item))} />
                 <NumberField label="Extra days" value={asNumber(rule.extraDays)} min={0} max={5} onChange={(next) => update('islamic', islamic.map((item, itemIndex) => itemIndex === index ? { ...item, extraDays: next } : item))} />
@@ -669,7 +669,7 @@ function RefundsEditor({ value, update }: { value: SettingsValue; update: (key: 
       <Section title="Refund amounts by pickup time" description="When a refund is requested, the first matching rule in this list is used. Place the strictest time windows first.">
         <div className="space-y-3">
           {windows.map((window, index) => (
-            <div key={`refund-${index}`} className="grid gap-3 rounded-xl border border-border p-3 sm:grid-cols-[1fr_1fr_auto]">
+            <div key={`refund-${index}`} className="grid gap-3 rounded-xl border border-border p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
               <NumberField label="At least this many hours before pickup" value={asNumber(window.minHoursBeforePickup)} min={0} max={8760} step={0.5} unit="hours" onChange={(next) => updateWindow(index, 'minHoursBeforePickup', next)} />
               <NumberField label="Amount refunded" value={asNumber(window.refundPercent)} min={0} max={100} step={0.1} unit="%" onChange={(next) => updateWindow(index, 'refundPercent', next)} />
               <div className="flex items-end gap-1">
@@ -705,12 +705,12 @@ function PermissionsEditor({ value, update }: { value: SettingsValue; update: (k
   return (
     <div className="space-y-4">
       <Section title="Who can do what" description="Choose which back-office roles can use each part of the platform. Admins keep access to platform settings to prevent lockout.">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[680px] border-collapse text-left">
+        <div>
+          <table className="w-full border-collapse text-left">
             <thead>
               <tr className="border-b border-border text-xs uppercase tracking-wide text-gray-500">
-                <th scope="col" className="py-3 pr-4 font-medium">Access</th>
-                {roles.map((role) => <th key={role.value} scope="col" className="px-3 py-3 text-center font-medium">{role.label}</th>)}
+                <th scope="col" className="py-3 pr-2 font-medium sm:pr-4">Access</th>
+                {roles.map((role) => <th key={role.value} scope="col" className="w-14 px-1 py-3 text-center text-[10px] font-medium sm:w-24 sm:px-3 sm:text-xs">{role.label}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -743,7 +743,7 @@ function PermissionGroupRows({
         const assigned = asStringArray(permissions[permission.key]);
         return (
           <tr key={permission.key} className="border-b border-border/50 last:border-0">
-            <th scope="row" className="py-3 pr-4 font-normal">
+            <th scope="row" className="py-3 pr-2 font-normal sm:pr-4">
               <span className="block text-sm font-medium text-white">{permission.label}</span>
               <span className="mt-0.5 block text-xs text-gray-500">{permission.description}</span>
             </th>
@@ -751,7 +751,7 @@ function PermissionGroupRows({
               const checked = assigned.includes(role.value);
               const protectedAdminAccess = role.value === 'admin' && checked && ['settings:read', 'settings:manage'].includes(permission.key);
               return (
-                <td key={role.value} className="px-3 py-3 text-center">
+                <td key={role.value} className="px-1 py-3 text-center sm:px-3">
                   <input
                     type="checkbox"
                     checked={checked}

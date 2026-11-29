@@ -7,6 +7,7 @@ import { useAuthStore } from '@/store/auth';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { isBackOfficeRole, ROUTES } from '@/lib/constants';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
+import { FullPageLoader } from '@/components/ui/BrandLoader';
 
 function currentPageTitle(pathname: string) {
   if (pathname.startsWith(ROUTES.NEW_BOOKING)) return 'Book a ride';
@@ -32,9 +33,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   if (isLoading || redirectToOperations) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-surface-dark">
-        <div className="h-9 w-9 animate-spin rounded-full border-2 border-gold/20 border-t-gold" />
-      </div>
+      <FullPageLoader label="Loading your dashboard…" />
     );
   }
 
@@ -104,7 +103,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
       </div>
     </div>
   );

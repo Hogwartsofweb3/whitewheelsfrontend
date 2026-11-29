@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { refreshSession } from '@/lib/api/client';
 import { useAuthStore } from '@/store/auth';
 import { getRoleHomeRoute, isBackOfficeRole, ROUTES } from '@/lib/constants';
+import { FullPageLoader } from '@/components/ui/BrandLoader';
 
 /** Only same-app paths, so `next` can't send users to another site. */
 function safeNext(value: string | null): string {
@@ -43,11 +44,6 @@ export default function AuthCallbackPage() {
   }, [router, setAuth]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-surface-dark">
-      <div className="flex flex-col items-center gap-4 text-gray-400">
-        <span className="h-8 w-8 animate-spin rounded-full border-2 border-gold/30 border-t-gold" />
-        <p className="text-sm">Signing you in…</p>
-      </div>
-    </div>
+    <FullPageLoader label="Signing you in…" />
   );
 }

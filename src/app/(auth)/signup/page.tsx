@@ -11,6 +11,7 @@ import toast from 'react-hot-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { extractApiError } from '@/lib/api/client';
 import { ROUTES } from '@/lib/constants';
+import { InlineLoader } from '@/components/ui/BrandLoader';
 
 const schema = z.object({
   fullName: z.string().min(2, 'Name must be at least 2 characters'),
@@ -98,7 +99,7 @@ export default function SignupPage() {
 
           <button type="submit" disabled={loading}
             className="w-full bg-gold text-black font-bold py-3.5 rounded-xl hover:bg-yellow-400 transition-colors flex items-center justify-center gap-2 disabled:opacity-60 mt-2">
-            {loading ? <span className="w-5 h-5 border-2 border-black/30 border-t-black rounded-full animate-spin" /> : <>Create Account <ChevronRight size={18} /></>}
+            {loading ? <InlineLoader size={22} className="text-black" /> : <>Create Account <ChevronRight size={18} /></>}
           </button>
         </form>
 
