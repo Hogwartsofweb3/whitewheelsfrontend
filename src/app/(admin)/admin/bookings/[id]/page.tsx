@@ -24,6 +24,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { getAdminBooking } from '@/lib/api/bookings';
 import { extractApiError } from '@/lib/api/client';
 import { formatCurrency } from '@/lib/utils';
+import { fleetLabel } from '@/lib/fleet';
 
 function formatDate(value: string | null) {
   if (!value) return 'Not provided';
@@ -96,7 +97,9 @@ export default function AdminBookingDetailPage() {
   }
 
   const { booking, quote, payments, refunds, auditTrail } = query.data;
-  const seatCount = (booking.quantity ?? 0) * (booking.vehicleType?.seatCapacity ?? 0);
+  const seatCount = booking.vehicles?.length
+    ? booking.vehicles.reduce((n, v) => n + (v.quantity ?? 0) * v.seatCapacity, 0)
+    : (booking.quantity ?? 0) * (booking.vehicleType?.seatCapacity ?? 0);
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
@@ -161,9 +164,15 @@ export default function AdminBookingDetailPage() {
               </div>
               <div className="rounded-xl border border-border bg-surface-raised/40 p-4">
                 <div className="flex items-center gap-2 text-gold"><Car size={15} /><p className="text-xs font-semibold uppercase tracking-wider text-gray-500">Requested fleet</p></div>
-                <p className="mt-3 text-sm font-semibold text-white">
-                  {booking.quantity && booking.quantity > 1 ? `${booking.quantity} × ` : ''}{booking.vehicleType?.name || 'Vehicle not selected'}
-                </p>
+                {booking.vehicles && booking.vehicles.length > 1 ? (
+                  <ul className="mt-3 space-y-1 text-sm font-semibold text-white">
+                    {booking.vehicles.map((v) => <li key={v.vehicleTypeId}>{v.quantity} × {v.name} <span className="font-normal text-gray-500">({v.seatCapacity} seats each)</span></li>)}
+                  </ul>
+                ) : (
+                  <p className="mt-3 text-sm font-semibold text-white">
+                    {fleetLabel(booking.vehicles, booking.vehicleType?.name || 'Vehicle not selected')}
+                  </p>
+                )}
                 <p className="mt-1 text-xs text-gray-500">
                   {booking.groupSize ?? '—'} passengers
                   {seatCount > 0 ? ` · ${seatCount} seats requested` : ''}

@@ -22,9 +22,12 @@ import { DateTimePicker } from '@/components/ui/DateTimePicker';
 import { createAdminBooking, exportAdminBookings, listAdminBookings } from '@/lib/api/bookings';
 import { extractApiError } from '@/lib/api/client';
 import { formatCurrency } from '@/lib/utils';
+import { fleetLabel } from '@/lib/fleet';
 import type { TripStatus } from '@/types/booking';
 import { listStates } from '@/lib/api/pricing';
 import { listVehicleTypes } from '@/lib/api/vehicle-types';
+import { FleetPicker } from '@/components/booking/FleetPicker';
+import { fleetLines, toVehiclesInput, type FleetSelection } from '@/lib/fleet';
 
 const STATUSES: { label: string; value: TripStatus | '' }[] = [
   { label: 'All requests', value: '' },
@@ -72,7 +75,6 @@ export default function AdminBookingsPage() {
     fullName: '',
     phone: '',
     tripType: 'one_way',
-    vehicleTypeId: '',
     originState: '',
     destinationState: '',
     pickupLocation: '',
@@ -81,6 +83,7 @@ export default function AdminBookingsPage() {
     returnDate: '',
     groupSize: '1',
   });
+  const [fleet, setFleet] = useState<FleetSelection>({});
   const states = useQuery({ queryKey: ['nigerian-states'], queryFn: listStates });
   const vehicles = useQuery({ queryKey: ['vehicle-types', 'public'], queryFn: listVehicleTypes });
   const requests = useQuery({
@@ -98,8 +101,8 @@ export default function AdminBookingsPage() {
   const pageCount = data?.totalPages ?? 0;
   const create = useMutation({
     mutationFn: () => {
-      const vehicle = vehicles.data?.find((item) => item.id === draft.vehicleTypeId);
-      if (!vehicle) throw new Error('Choose a vehicle type');
+      const lines = fleetLines(fleet, vehicles.data);
+      if (!lines.length) throw new Error('Choose at least one vehicle');
       if (!draft.pickupDate) throw new Error('Choose a pickup date and time');
       if (draft.tripType === 'round_trip' && !draft.returnDate) {
         throw new Error('Choose a return date and time');
@@ -109,8 +112,7 @@ export default function AdminBookingsPage() {
         type: 'ride',
         guest: { fullName: draft.fullName.trim(), phone: draft.phone.trim() },
         tripType: draft.tripType,
-        vehicleTypeId: vehicle.id,
-        quantity: Math.max(1, Math.ceil(groupSize / vehicle.seatCapacity)),
+        vehicles: toVehiclesInput(lines),
         originState: draft.originState,
         destinationState: draft.destinationState,
         pickupLocation: draft.pickupLocation.trim(),
@@ -124,7 +126,8 @@ export default function AdminBookingsPage() {
     onSuccess: () => {
       toast.success('Walk-in draft created');
       setCreateOpen(false);
-      setDraft({ fullName: '', phone: '', tripType: 'one_way', vehicleTypeId: '', originState: '', destinationState: '', pickupLocation: '', dropoffLocation: '', pickupDate: '', returnDate: '', groupSize: '1' });
+      setFleet({});
+      setDraft({ fullName: '', phone: '', tripType: 'one_way', originState: '', destinationState: '', pickupLocation: '', dropoffLocation: '', pickupDate: '', returnDate: '', groupSize: '1' });
       void queryClient.invalidateQueries({ queryKey: ['admin-bookings'] });
     },
     onError: (error) => toast.error(extractApiError(error)),
@@ -188,7 +191,6 @@ export default function AdminBookingsPage() {
           </div>
           <Input required minLength={2} maxLength={100} label="Customer name" value={draft.fullName} onChange={(event) => setDraft({ ...draft, fullName: event.target.value })} />
           <Input required inputMode="tel" label="Customer phone (E.164)" placeholder="+2348012345678" value={draft.phone} onChange={(event) => setDraft({ ...draft, phone: event.target.value })} />
-          <label className="text-xs font-semibold text-gray-400">Vehicle type<select required value={draft.vehicleTypeId} onChange={(event) => setDraft({ ...draft, vehicleTypeId: event.target.value })} className="mt-1.5 block h-[46px] w-full rounded-lg border border-border bg-surface-raised px-3 text-sm text-white"><option value="">Choose vehicle</option>{vehicles.data?.map((vehicle) => <option key={vehicle.id} value={vehicle.id}>{vehicle.name} · {vehicle.seatCapacity} seats</option>)}</select></label>
           <label className="text-xs font-semibold text-gray-400">Trip type<select value={draft.tripType} onChange={(event) => setDraft({ ...draft, tripType: event.target.value })} className="mt-1.5 block h-[46px] w-full rounded-lg border border-border bg-surface-raised px-3 text-sm text-white"><option value="one_way">One way</option><option value="round_trip">Round trip</option></select></label>
           <label className="text-xs font-semibold text-gray-400">Origin state<select required value={draft.originState} onChange={(event) => setDraft({ ...draft, originState: event.target.value })} className="mt-1.5 block h-[46px] w-full rounded-lg border border-border bg-surface-raised px-3 text-sm text-white"><option value="">Choose state</option>{states.data?.filter((item) => item.canBeOrigin).map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
           <label className="text-xs font-semibold text-gray-400">Destination state<select required value={draft.destinationState} onChange={(event) => setDraft({ ...draft, destinationState: event.target.value })} className="mt-1.5 block h-[46px] w-full rounded-lg border border-border bg-surface-raised px-3 text-sm text-white"><option value="">Choose state</option>{states.data?.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
@@ -197,6 +199,10 @@ export default function AdminBookingsPage() {
           <DateTimePicker label="Pickup date and time" value={draft.pickupDate} onChange={(value) => setDraft({ ...draft, pickupDate: value ?? '' })} />
           {draft.tripType === 'round_trip' && <DateTimePicker label="Return date and time" value={draft.returnDate} minValue={draft.pickupDate} onChange={(value) => setDraft({ ...draft, returnDate: value ?? '' })} />}
           <Input required type="number" min={1} max={10000} label="Passengers" value={draft.groupSize} onChange={(event) => setDraft({ ...draft, groupSize: event.target.value })} />
+          <div className="sm:col-span-2 lg:col-span-4">
+            <p className="mb-2 text-xs font-semibold text-gray-400">Vehicles</p>
+            <FleetPicker compact types={vehicles.data ?? []} value={fleet} onChange={setFleet} groupSize={Number(draft.groupSize) || 0} />
+          </div>
           <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-4">
             <button type="submit" disabled={create.isPending || vehicles.isPending} className="rounded-lg bg-gold px-4 py-2.5 text-sm font-bold text-black disabled:opacity-50">{create.isPending ? 'Creating…' : 'Create draft'}</button>
             <button type="button" onClick={() => setCreateOpen(false)} className="rounded-lg border border-border px-4 py-2.5 text-sm text-gray-300">Close</button>
@@ -305,10 +311,12 @@ export default function AdminBookingsPage() {
                             <Users size={13} className="text-gold" /> {booking.groupSize} passengers
                           </span>
                         )}
-                        {booking.vehicleType && (
+                        {(booking.vehicles?.length || booking.vehicleType) && (
                           <span className="inline-flex items-center gap-1.5">
                             <Car size={13} className="text-gold" />
-                            {booking.quantity && booking.quantity > 1 ? `${booking.quantity} × ` : ''}{booking.vehicleType.name}
+                            {booking.vehicles?.length
+                              ? fleetLabel(booking.vehicles)
+                              : `${booking.quantity && booking.quantity > 1 ? `${booking.quantity} × ` : ''}${booking.vehicleType?.name}`}
                           </span>
                         )}
                         <span className="inline-flex items-center gap-1.5">

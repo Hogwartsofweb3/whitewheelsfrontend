@@ -18,6 +18,7 @@ import { listBookings } from '@/lib/api/bookings';
 import { extractApiError } from '@/lib/api/client';
 import { ROUTES } from '@/lib/constants';
 import { formatCurrency } from '@/lib/utils';
+import { fleetLabel } from '@/lib/fleet';
 import type { Booking } from '@/types/booking';
 
 const FILTERS = ['All', 'Active', 'Completed', 'Cancelled'] as const;
@@ -165,7 +166,7 @@ export default function BookingsPage() {
                       </p>
                       <p className="mt-1 truncate text-xs text-gray-500">
                         {booking.reference} <span className="mx-1.5">·</span>
-                        {booking.type === 'courier' ? 'Courier request' : booking.vehicleType?.name || 'Group ride'}
+                        {booking.type === 'courier' ? 'Courier request' : fleetLabel(booking.vehicles, booking.vehicleType?.name || 'Group ride')}
                       </p>
                       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-400">
                         <span className="inline-flex items-center gap-1.5">

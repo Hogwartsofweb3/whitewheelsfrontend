@@ -4,6 +4,7 @@ import type {
   AdminBookingRow,
   Booking,
   CreateBookingDto,
+  QuoteLineItem,
   TripStatus,
 } from '@/types/booking';
 
@@ -29,7 +30,7 @@ export interface CustomerQuote {
   adjustmentsKobo: number;
   serviceFeeKobo: number;
   taxKobo: number;
-  lineItems: { code: string; label: string; amountKobo: number; unitLabel: string; units: number; vehicles: number }[];
+  lineItems: QuoteLineItem[];
   lockedUntil: string | null;
 }
 

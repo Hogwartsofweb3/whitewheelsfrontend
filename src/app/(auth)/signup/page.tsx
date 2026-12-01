@@ -12,13 +12,18 @@ import { useAuth } from '@/hooks/useAuth';
 import { extractApiError } from '@/lib/api/client';
 import { ROUTES } from '@/lib/constants';
 import { InlineLoader } from '@/components/ui/BrandLoader';
+import { PasswordStrength } from '@/components/auth/PasswordStrength';
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/lib/password';
 
 const schema = z.object({
   fullName: z.string().min(2, 'Name must be at least 2 characters'),
   email: z.email('Enter a valid email'),
   // Same E.164 rule as the API: leading + and country code, e.g. +2348012345678.
   phone: z.string().trim().regex(/^\+[1-9]\d{7,14}$/, 'Enter your number with the country code, e.g. +2348012345678'),
-  password: z.string().min(12, 'Password must be at least 12 characters').max(128),
+  password: z
+    .string()
+    .min(PASSWORD_MIN_LENGTH, `Password must be at least ${PASSWORD_MIN_LENGTH} characters`)
+    .max(PASSWORD_MAX_LENGTH, `Password must be at most ${PASSWORD_MAX_LENGTH} characters`),
   confirmPassword: z.string(),
 }).refine((d) => d.password === d.confirmPassword, { error: "Passwords don't match", path: ['confirmPassword'] });
 
@@ -29,9 +34,10 @@ export default function SignupPage() {
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
+  const { register, handleSubmit, watch, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
   });
+  const [password = '', fullName, email] = watch(['password', 'fullName', 'email']);
 
   async function onSubmit({ confirmPassword: _, ...data }: FormData) {
     setLoading(true);
@@ -84,7 +90,8 @@ export default function SignupPage() {
               </label>
               <div className="relative">
                 <input {...register(name)} type={showPw ? 'text' : 'password'}
-                  placeholder={name === 'password' ? 'Min 12 characters' : '••••••••'}
+                  placeholder={name === 'password' ? `Min ${PASSWORD_MIN_LENGTH} characters` : '••••••••'}
+                  autoComplete="new-password"
                   className="w-full bg-surface border border-border rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:border-gold transition-colors pr-12" />
                 {name === 'password' && (
                   <button type="button" onClick={() => setShowPw(!showPw)}
@@ -94,6 +101,7 @@ export default function SignupPage() {
                 )}
               </div>
               {errors[name] && <p className="text-red-400 text-xs mt-1">{errors[name]?.message}</p>}
+              {name === 'password' && <PasswordStrength password={password} personal={[fullName, email]} />}
             </div>
           ))}
 

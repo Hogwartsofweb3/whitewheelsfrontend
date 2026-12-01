@@ -1,4 +1,4 @@
-export type VehicleType = 'car' | 'bus_hiace' | 'bus_coaster' | 'bike';
+export type VehicleType = 'car' | 'bus_hiace' | 'bus_hiace_18' | 'bus_coaster' | 'bike';
 export type TripType = 'one_way' | 'round_trip';
 export type TripStatus =
   | 'draft'
@@ -13,12 +13,24 @@ export type BookingType = 'ride' | 'courier';
 
 export interface Participant { id: string; fullName: string; email?: string; phone?: string; }
 
+/** One vehicle type in a booking's fleet. */
+export interface VehicleLine {
+  vehicleTypeId: string;
+  slug: string;
+  name: string;
+  seatCapacity: number;
+  quantity: number | null;
+}
+
 export interface Booking {
   id: string;
   reference: string;
   type: BookingType;
   tripType: TripType | null;
   status: TripStatus;
+  /** The whole fleet, one line per vehicle type (also filled for single-type bookings). */
+  vehicles?: VehicleLine[];
+  /** Only set when the fleet has a single vehicle type. */
   vehicleTypeId: string | null;
   vehicleType: { slug: string; name: string; seatCapacity: number } | null;
   pickupLocation: string | null;
@@ -46,6 +58,8 @@ export interface AdminBookingRow {
   tripType: string | null;
   customer: { name: string; email: string | null; phone: string | null };
   vehicleType: { slug: string; name: string } | null;
+  vehicles?: VehicleLine[];
+  vehicleSummary?: string;
   quantity: number | null;
   groupSize: number | null;
   pickupLocation: string | null;
@@ -71,6 +85,7 @@ export interface AdminBookingDetail {
     paymentStatus: string;
     customer: { name: string; email: string | null; phone: string | null };
     vehicleType: { slug: string; name: string; seatCapacity: number } | null;
+    vehicles?: VehicleLine[];
     quantity: number | null;
     originState: string | null;
     destinationState: string | null;
@@ -99,7 +114,7 @@ export interface AdminBookingDetail {
     adjustmentsKobo: number;
     serviceFeeKobo: number;
     taxKobo: number;
-    lineItems: { code: string; label: string; amountKobo: number; unitLabel: string; units: number; vehicles: number }[];
+    lineItems: QuoteLineItem[];
     internalCost: { driverKobo: number; fuelKobo: number; allowanceKobo: number; totalKobo: number };
     marginPercent: number;
     belowTargetMargin: boolean;
@@ -131,11 +146,25 @@ export interface AdminBookingDetail {
   auditTrail: { id: string; event: string; actorId: string | null; metadata: Record<string, unknown>; createdAt: string }[];
 }
 
+export interface QuoteLineItem {
+  code: string;
+  label: string;
+  amountKobo: number;
+  unitLabel: string;
+  units: number;
+  vehicles: number;
+  /** Which vehicle type the line is for (mixed-fleet quotes). */
+  vehicleType?: { slug: string; name: string };
+}
+
 export interface CreateBookingDto {
   type: BookingType;
   tripType: TripType;
-  vehicleTypeId: string;
-  quantity: number;
+  /** The fleet, e.g. [{ vehicleTypeId: 'car', quantity: 4 }, { vehicleTypeId: 'bus_hiace_18', quantity: 10 }]. */
+  vehicles?: { vehicleTypeId: string; quantity: number }[];
+  /** Older single-type alternative to `vehicles`. */
+  vehicleTypeId?: string;
+  quantity?: number;
   originState: string;
   destinationState: string;
   pickupLocation: string;
@@ -150,7 +179,8 @@ export interface CreateBookingDto {
 
 export const FLEET = [
   { type: 'car'        as VehicleType, name: 'Toyota Camry',   maxCapacity: 4,  icon: '🚗', description: 'Comfortable sedan for up to 4 passengers', minSize: 1 },
-  { type: 'bus_hiace'  as VehicleType, name: 'Toyota Hiace',   maxCapacity: 14, icon: '🚐', description: '14-seat minibus; request multiple vehicles for larger groups', minSize: 5 },
+  { type: 'bus_hiace'  as VehicleType, name: 'Toyota Hiace (14-seater)', maxCapacity: 14, icon: '🚐', description: '14-seat minibus; request multiple vehicles for larger groups', minSize: 5 },
+  { type: 'bus_hiace_18' as VehicleType, name: 'Toyota Hiace (18-seater)', maxCapacity: 18, icon: '🚐', description: '18-seat high-roof minibus; request multiple vehicles for larger groups', minSize: 5 },
   { type: 'bus_coaster'as VehicleType, name: 'Toyota Coaster', maxCapacity: 28, icon: '🚌', description: '28-seat coach; request multiple vehicles for larger groups', minSize: 19 },
   { type: 'bike'       as VehicleType, name: 'Courier Bike',   maxCapacity: 1,  icon: '🏍️', description: 'Fast parcel delivery — 1 parcel per trip', minSize: 1 },
 ] as const;

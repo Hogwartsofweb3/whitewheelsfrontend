@@ -32,6 +32,7 @@ import {
 } from '@/lib/api/payments';
 import { listStates } from '@/lib/api/pricing';
 import { formatCurrency } from '@/lib/utils';
+import { fleetLabel } from '@/lib/fleet';
 
 function localDateTime(value?: string | null) {
   if (!value) return '';
@@ -229,7 +230,7 @@ export default function BookingDetailPage() {
                 <p className="flex gap-2 text-sm text-white"><MapPin size={15} className="mt-0.5 shrink-0 text-emerald-400" />{stateLabel(booking.originState)} · {booking.pickupLocation || 'Pickup not provided'}</p>
                 <p className="flex gap-2 text-sm text-white"><MapPin size={15} className="mt-0.5 shrink-0 text-gold" />{stateLabel(booking.destinationState)} · {booking.dropoffLocation || 'Destination not provided'}</p>
                 <p className="flex gap-2 text-sm text-gray-300"><CalendarDays size={15} className="text-gold" />{formatDate(booking.pickupDate)}{booking.returnDate ? ` · Return ${formatDate(booking.returnDate)}` : ''}</p>
-                <p className="flex gap-2 text-sm text-gray-300"><Users size={15} className="text-gold" />{booking.groupSize ?? '—'} passengers · {booking.quantity ?? 1} vehicle(s) · {booking.vehicleType?.name ?? 'Vehicle pending'}</p>
+                <p className="flex gap-2 text-sm text-gray-300"><Users size={15} className="text-gold" />{booking.groupSize ?? '—'} passengers · {fleetLabel(booking.vehicles, booking.vehicleType?.name ?? 'Vehicle pending')}</p>
               </div>
             )}
           </article>

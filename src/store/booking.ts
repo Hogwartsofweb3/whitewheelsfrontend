@@ -1,11 +1,13 @@
 import { create } from 'zustand';
 import type { BookingType, TripType, Participant } from '@/types/booking';
+import type { FleetSelection } from '@/lib/fleet';
 
 interface BookingFormState {
   step: number;
   bookingType: BookingType | null;
   tripType: TripType | null;
-  selectedVehicle: string | null;
+  /** Vehicles picked per type (slug -> quantity), e.g. { car: 4, bus_hiace_18: 10 }. */
+  fleet: FleetSelection;
   groupSize: number;
   pickupLocation: string;
   dropoffLocation: string;
@@ -30,7 +32,7 @@ const initialState: BookingFormState = {
   step: 1,
   bookingType: null,
   tripType: null,
-  selectedVehicle: null,
+  fleet: {},
   groupSize: 1,
   pickupLocation: '',
   dropoffLocation: '',

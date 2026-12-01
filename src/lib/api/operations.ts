@@ -45,7 +45,9 @@ export interface OperationsSnapshot {
       status: string;
       customer: string;
       customerPhone: string | null;
+      /** Slug, or "mixed" when the booking has several vehicle types. */
       vehicleType: string | null;
+      vehicles?: { slug: string; name: string; quantity: number | null }[];
       quantity: number | null;
       route: string;
       pickupDate: string | null;

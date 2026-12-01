@@ -1,5 +1,5 @@
 import { apiClient } from './client';
-import type { TripType } from '@/types/booking';
+import type { QuoteLineItem, TripType } from '@/types/booking';
 
 export interface StateOption {
   slug: string;
@@ -38,7 +38,7 @@ export interface PriceEstimate {
   id: null;
   vehicleTypeId: string;
   currency: 'NGN';
-  lineItems: { code: string; label: string; amountKobo: number; unitLabel: string; units: number; vehicles: number }[];
+  lineItems: QuoteLineItem[];
   adjustments: unknown[];
   subtotalKobo: number;
   adjustmentsKobo: number;
@@ -70,8 +70,8 @@ export async function getPublicRates(idOrSlug: string) {
 }
 
 export async function estimatePrice(input: {
-  vehicleTypeId: string;
-  quantity: number;
+  /** The fleet to price, one line per vehicle type (id or slug). */
+  vehicles: { vehicleTypeId: string; quantity: number }[];
   tripType: TripType;
   originState: string;
   destinationState: string;

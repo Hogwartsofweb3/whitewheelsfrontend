@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Car,
@@ -11,8 +11,9 @@ import {
   ChevronRight,
   MapPin,
   Package,
-  Users,
 } from 'lucide-react';
+import { FleetPicker, isFleetValid } from '@/components/booking/FleetPicker';
+import { fleetLines, fleetTotals, toVehiclesInput } from '@/lib/fleet';
 import toast from 'react-hot-toast';
 import { useBookingStore } from '@/store/booking';
 import { ROUTES } from '@/lib/constants';
@@ -26,9 +27,7 @@ import {
   type PriceEstimate,
 } from '@/lib/api/pricing';
 import {
-  getPublicVehicleType,
   getVehicleAvailability,
-  getVehicleImages,
   listVehicleTypes,
 } from '@/lib/api/vehicle-types';
 import { formatCurrency } from '@/lib/utils';
@@ -95,27 +94,19 @@ function Step1() {
 }
 
 function Step2() {
-  const { bookingType, groupSize, selectedVehicle, setField } = useBookingStore();
+  const { bookingType, groupSize, fleet, setField } = useBookingStore();
   const [passengerInput, setPassengerInput] = useState(String(groupSize));
   const types = useQuery({ queryKey: ['vehicle-types', 'public'], queryFn: listVehicleTypes });
-  const selectedDetails = useQuery({
-    queryKey: ['vehicle-type', selectedVehicle],
-    queryFn: () => getPublicVehicleType(selectedVehicle!),
-    enabled: Boolean(selectedVehicle && bookingType === 'ride'),
+  const rates = useQueries({
+    queries: (types.data ?? []).map((type) => ({
+      queryKey: ['vehicle-rates', type.slug],
+      queryFn: () => getPublicRates(type.slug),
+      enabled: bookingType === 'ride',
+      retry: false,
+    })),
   });
-  const images = useQuery({
-    queryKey: ['vehicle-images', selectedVehicle],
-    queryFn: () => getVehicleImages(selectedVehicle!),
-    enabled: Boolean(selectedVehicle && bookingType === 'ride'),
-  });
-  const rates = useQuery({
-    queryKey: ['vehicle-rates', selectedVehicle],
-    queryFn: () => getPublicRates(selectedVehicle!),
-    enabled: Boolean(selectedVehicle && bookingType === 'ride'),
-  });
-  const eligible = (types.data ?? []).filter((vehicle) => (
-    groupSize > 0 && (vehicle.slug === 'car' ? groupSize <= vehicle.seatCapacity : groupSize > 4)
-  ));
+  // useQueries keeps the order of `types.data`.
+  const rateFor = (slug: string) => rates[(types.data ?? []).findIndex((t) => t.slug === slug)]?.data;
 
   if (bookingType === 'courier') {
     return (
@@ -129,7 +120,10 @@ function Step2() {
 
   return (
     <div className="space-y-6">
-      <h2 className="text-xl font-bold text-white">Choose your vehicle</h2>
+      <div>
+        <h2 className="text-xl font-bold text-white">Choose your vehicles</h2>
+        <p className="mt-1 text-sm text-gray-400">Pick any mix you like, e.g. a few cars for VIPs plus 14- and 18-seater Hiace buses and Coasters for everyone else.</p>
+      </div>
       <div>
         <label htmlFor="passenger-count" className="mb-1.5 block text-sm text-gray-400">How many people?</label>
         <input
@@ -156,7 +150,7 @@ function Step2() {
           className="w-40 rounded-xl border border-border bg-surface px-4 py-3 text-white placeholder:text-gray-600 focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/20"
         />
         <span className="ml-3 text-sm text-gray-500">passengers</span>
-        <p id="passenger-count-hint" className="mt-2 max-w-lg text-xs leading-5 text-gray-500">Requests are accepted for groups of 1–500. For larger groups choose a bus; minimum fleet size is estimated from live vehicle capacity.</p>
+        <p id="passenger-count-hint" className="mt-2 max-w-lg text-xs leading-5 text-gray-500">Requests are accepted for groups of 1–500. Your vehicles need at least one seat per passenger.</p>
         {groupSize > MAX_PASSENGERS && <p role="alert" className="mt-2 text-sm text-red-400">The current request limit is {MAX_PASSENGERS} passengers.</p>}
       </div>
 
@@ -168,42 +162,25 @@ function Step2() {
           <button type="button" onClick={() => void types.refetch()} className="ml-3 text-gold underline">Retry</button>
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {eligible.map((vehicle) => (
-            <button key={vehicle.id} type="button" onClick={() => setField('selectedVehicle', vehicle.slug)} className={`rounded-2xl border-2 p-5 text-left transition-all ${
-              selectedVehicle === vehicle.slug ? 'border-gold bg-gold/10' : 'border-border bg-surface hover:border-gold/40'
-            }`}>
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-gold/10 text-gold"><Car size={20} /></div>
-                  <h3 className="font-semibold text-white">{vehicle.name}</h3>
-                </div>
-                {selectedVehicle === vehicle.slug && <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gold"><Check size={12} className="text-black" /></span>}
-              </div>
-              <p className="mb-3 mt-2 text-sm text-gray-400">{vehicle.description}</p>
-              <div className="flex items-center gap-2 text-sm text-gray-400"><Users size={14} className="text-gold" />{vehicle.seatCapacity} seats per vehicle</div>
-              {vehicle.slug !== 'car' && groupSize > 4 && <p className="mt-3 rounded-lg bg-gold/5 px-3 py-2 text-xs font-medium text-gold">Minimum request: {Math.ceil(groupSize / vehicle.seatCapacity)} {vehicle.name}{Math.ceil(groupSize / vehicle.seatCapacity) === 1 ? '' : 's'}</p>}
-              {vehicle.maxQuantity !== null && <p className="mt-2 text-xs text-gray-500">Fleet size: {vehicle.maxQuantity} per day</p>}
-            </button>
-          ))}
-          {!eligible.length && <p className="rounded-xl border border-border p-4 text-sm text-gray-400 sm:col-span-2">No active vehicle matches this passenger count.</p>}
-        </div>
-      )}
-
-      {selectedVehicle && selectedDetails.data && (
-        <div className="grid gap-4 rounded-2xl border border-border bg-surface p-4 sm:grid-cols-[180px_minmax(0,1fr)]">
-          {images.data?.exterior[0] ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={images.data.exterior[0].secure_url} alt={images.data.exterior[0].alt_text} className="h-32 w-full rounded-xl object-cover sm:h-full" />
-          ) : <div className="flex min-h-32 items-center justify-center rounded-xl bg-surface-raised text-gold"><Car size={28} /></div>}
-          <div>
-            <h3 className="font-semibold text-white">{selectedDetails.data.name} details</h3>
-            <p className="mt-1 text-sm leading-5 text-gray-400">{selectedDetails.data.description}</p>
-            {rates.data ? (
-              <p className="mt-3 text-xs text-gray-500">Daily rates from {formatCurrency(Math.min(rates.data.baseRatePerDayWithinRegionKobo, rates.data.baseRatePerDayOutstationKobo) / 100)} per vehicle, before distance and other charges.</p>
-            ) : rates.isError ? <p className="mt-3 text-xs text-gray-500">Live rate card is unavailable; request a quote after saving your route.</p> : null}
-          </div>
-        </div>
+        <FleetPicker
+          types={types.data ?? []}
+          value={fleet}
+          onChange={(next) => setField('fleet', next)}
+          groupSize={groupSize}
+          renderExtra={(type) => {
+            const rate = rateFor(type.slug);
+            return (
+              <>
+                {type.description && <p className="mt-1 hidden text-xs text-gray-500 sm:block">{type.description}</p>}
+                {rate && (
+                  <p className="mt-1 text-xs text-gold/80">
+                    From {formatCurrency(Math.min(rate.baseRatePerDayWithinRegionKobo, rate.baseRatePerDayOutstationKobo) / 100)}/day per vehicle
+                  </p>
+                )}
+              </>
+            );
+          }}
+        />
       )}
     </div>
   );
@@ -266,7 +243,7 @@ function Step4() {
   const {
     bookingType,
     tripType,
-    selectedVehicle,
+    fleet,
     groupSize,
     originState,
     destinationState,
@@ -276,30 +253,37 @@ function Step4() {
     dropoffDate,
   } = useBookingStore();
   const types = useQuery({ queryKey: ['vehicle-types', 'public'], queryFn: listVehicleTypes });
-  const vehicle = types.data?.find((item) => item.slug === selectedVehicle);
-  const quantity = vehicle && groupSize > 0 ? Math.ceil(groupSize / vehicle.seatCapacity) : 1;
+  const lines = fleetLines(fleet, types.data);
+  const totals = fleetTotals(lines);
+  const vehiclesInput = toVehiclesInput(lines);
   const from = pickupDate?.slice(0, 10) ?? '';
   const to = tripType === 'round_trip' && dropoffDate ? dropoffDate.slice(0, 10) : from;
   const estimate = useQuery({
-    queryKey: ['price-estimate', selectedVehicle, quantity, tripType, originState, destinationState, pickupDate, dropoffDate],
+    queryKey: ['price-estimate', vehiclesInput, tripType, originState, destinationState, pickupDate, dropoffDate],
     queryFn: () => estimatePrice({
-      vehicleTypeId: vehicle!.id,
-      quantity,
+      vehicles: vehiclesInput,
       tripType: tripType!,
       originState,
       destinationState,
       pickupDate: new Date(pickupDate!).toISOString(),
       ...(tripType === 'round_trip' && dropoffDate ? { returnDate: new Date(dropoffDate).toISOString() } : {}),
     }),
-    enabled: Boolean(bookingType === 'ride' && vehicle && tripType && originState && destinationState && pickupDate && (tripType !== 'round_trip' || dropoffDate)),
+    enabled: Boolean(bookingType === 'ride' && lines.length && tripType && originState && destinationState && pickupDate && (tripType !== 'round_trip' || dropoffDate)),
     retry: false,
   });
-  const availability = useQuery({
-    queryKey: ['vehicle-availability', selectedVehicle, from, to, quantity],
-    queryFn: () => getVehicleAvailability(vehicle!.slug, from, to, quantity),
-    enabled: Boolean(bookingType === 'ride' && vehicle && from && to),
-    retry: false,
+  // Only types with a fleet limit can run out; unlimited types are sourced on demand.
+  const limitedLines = lines.filter((line) => line.type.maxQuantity !== null);
+  const availabilityChecks = useQueries({
+    queries: limitedLines.map((line) => ({
+      queryKey: ['vehicle-availability', line.type.slug, from, to, line.quantity],
+      queryFn: () => getVehicleAvailability(line.type.slug, from, to, line.quantity),
+      enabled: Boolean(bookingType === 'ride' && from && to),
+      retry: false,
+    })),
   });
+  const availabilityPending = availabilityChecks.some((check) => check.isPending);
+  const availabilityError = availabilityChecks.find((check) => check.isError)?.error;
+  const allAvailable = availabilityChecks.every((check) => check.data?.available);
   const states = useQuery({ queryKey: ['nigerian-states'], queryFn: listStates });
   const stateName = (slug: string) => states.data?.find((item) => item.slug === slug)?.name ?? slug;
 
@@ -310,8 +294,11 @@ function Step4() {
   const estimateData: PriceEstimate | undefined = estimate.data;
   const rows = [
     { label: 'Trip', value: tripType === 'one_way' ? 'One way' : 'Round trip' },
-    { label: 'Vehicle', value: vehicle?.name ?? '—' },
-    ...(vehicle ? [{ label: 'Estimated fleet', value: `${quantity} ${vehicle.name}${quantity === 1 ? '' : 's'} (minimum)` }] : []),
+    ...lines.map((line) => ({
+      label: line.type.name,
+      value: `${line.quantity} × ${line.type.seatCapacity} seats = ${line.quantity * line.type.seatCapacity} seats`,
+    })),
+    { label: 'Fleet total', value: `${totals.vehicles} vehicle${totals.vehicles === 1 ? '' : 's'} · ${totals.seats} seats` },
     { label: 'Pickup', value: `${stateName(originState)} · ${pickupLocation || '—'}` },
     { label: 'Destination', value: `${stateName(destinationState)} · ${dropoffLocation || '—'}` },
     { label: 'Pickup date', value: pickupDate ? new Date(pickupDate).toLocaleString('en-NG') : '—' },
@@ -330,15 +317,29 @@ function Step4() {
         <div className="flex items-center justify-between gap-3">
           <div><h3 className="font-semibold text-white">Availability</h3><p className="mt-1 text-xs text-gray-500">Live fleet check for your travel dates</p></div>
           <span className={`rounded-full px-3 py-1 text-xs font-semibold ${
-            availability.isPending ? 'bg-gray-400/10 text-gray-300' : availability.isError ? 'bg-orange-400/10 text-orange-200' : availability.data?.available ? 'bg-emerald-400/10 text-emerald-300' : 'bg-red-400/10 text-red-300'
+            availabilityPending ? 'bg-gray-400/10 text-gray-300' : availabilityError ? 'bg-orange-400/10 text-orange-200' : allAvailable ? 'bg-emerald-400/10 text-emerald-300' : 'bg-red-400/10 text-red-300'
           }`}>
-            {availability.isPending ? 'Checking…' : availability.isError ? 'Needs confirmation' : availability.data?.available ? 'Available' : 'Limited'}
+            {availabilityPending ? 'Checking…' : availabilityError ? 'Needs confirmation' : allAvailable ? 'Available' : 'Limited'}
           </span>
         </div>
-        {availability.isError && <p className="mt-3 text-xs text-gray-400">{extractApiError(availability.error)}. Operations can confirm the requested fleet.</p>}
-        {!availability.isError && availability.data && (
-          <p className="mt-3 text-sm text-gray-300">{availability.data.remaining === null ? 'Unlimited fleet for this vehicle type.' : `${availability.data.remaining} vehicle(s) remain on the selected date range.`} Availability is not reserved until checkout.</p>
+        {availabilityError ? <p className="mt-3 text-xs text-gray-400">{extractApiError(availabilityError)}. Operations can confirm the requested fleet.</p> : null}
+        {!availabilityError && (
+          <ul className="mt-3 space-y-1.5 text-sm text-gray-300">
+            {lines.map((line) => {
+              const check = availabilityChecks[limitedLines.indexOf(line)];
+              const remaining = check?.data?.remaining;
+              return (
+                <li key={line.type.slug} className="flex justify-between gap-3">
+                  <span className="text-gray-400">{line.quantity} × {line.type.name}</span>
+                  <span className={check?.data && !check.data.available ? 'text-red-300' : ''}>
+                    {line.type.maxQuantity === null ? 'Available on request' : check?.data ? `${remaining} left on these dates` : 'Checking…'}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
         )}
+        <p className="mt-3 text-xs text-gray-500">Vehicles are not reserved until checkout.</p>
       </section>
 
       <section className="rounded-2xl border border-border bg-surface p-5">
@@ -350,7 +351,9 @@ function Step4() {
           <p className="mt-3 text-sm text-gray-400">An estimate isn&apos;t available for this route yet: {extractApiError(estimate.error)}. You can still save the request for operations review.</p>
         ) : estimateData ? (
           <>
-            <ul className="mt-3 divide-y divide-border">{estimateData.lineItems.map((item, index) => <li key={`${item.code}-${index}`} className="flex justify-between gap-3 py-2.5 text-sm"><span className="text-gray-400">{item.label}</span><span className="font-medium text-white">{formatCurrency(item.amountKobo / 100)}</span></li>)}</ul>
+            <ul className="mt-3 divide-y divide-border">{estimateData.lineItems.map((item, index) => <li key={`${item.code}-${index}`} className="flex justify-between gap-3 py-2.5 text-sm"><span className="text-gray-400">{item.label}{item.vehicles > 1 ? ` (×${item.vehicles})` : ''}</span><span className="font-medium text-white">{formatCurrency(item.amountKobo / 100)}</span></li>)}</ul>
+            {estimateData.serviceFeeKobo > 0 && <div className="flex justify-between py-2 text-sm"><span className="text-gray-400">Service fee</span><span className="text-white">{formatCurrency(estimateData.serviceFeeKobo / 100)}</span></div>}
+            {estimateData.taxKobo > 0 && <div className="flex justify-between py-2 text-sm"><span className="text-gray-400">Tax</span><span className="text-white">{formatCurrency(estimateData.taxKobo / 100)}</span></div>}
             <div className="mt-3 flex justify-between border-t border-border pt-3 font-bold text-white"><span>Estimated total</span><span>{formatCurrency(estimateData.totalKobo / 100)}</span></div>
           </>
         ) : <p className="mt-3 text-sm text-gray-500">Add a vehicle, route and dates to calculate an estimate.</p>}
@@ -371,7 +374,7 @@ export default function NewBookingPage() {
     prevStep,
     bookingType,
     tripType,
-    selectedVehicle,
+    fleet,
     pickupLocation,
     dropoffLocation,
     originState,
@@ -387,9 +390,7 @@ export default function NewBookingPage() {
     if (step === 2) {
       if (bookingType === 'courier') return true;
       if (groupSize < 1 || groupSize > MAX_PASSENGERS) return false;
-      const vehicle = types.data?.find((item) => item.slug === selectedVehicle);
-      if (!vehicle) return false;
-      return vehicle.slug === 'car' ? groupSize <= vehicle.seatCapacity : groupSize > 4;
+      return isFleetValid(types.data ?? [], fleet, groupSize);
     }
     if (step === 3) {
       if (bookingType === 'courier') return true;
@@ -410,16 +411,14 @@ export default function NewBookingPage() {
       router.push(ROUTES.COURIER);
       return;
     }
-    const vehicle = types.data?.find((item) => item.slug === selectedVehicle);
-    if (!vehicle || !tripType || !pickupDate || !originState || !destinationState) return;
+    const lines = fleetLines(fleet, types.data);
+    if (!lines.length || !tripType || !pickupDate || !originState || !destinationState) return;
     try {
       setIsSubmitting(true);
-      const quantity = Math.ceil(groupSize / vehicle.seatCapacity);
       const booking = await createBooking({
         type: 'ride',
         tripType,
-        vehicleTypeId: vehicle.id,
-        quantity,
+        vehicles: toVehiclesInput(lines),
         originState,
         destinationState,
         pickupLocation: pickupLocation.trim(),

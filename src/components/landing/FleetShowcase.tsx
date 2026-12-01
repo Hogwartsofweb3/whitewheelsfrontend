@@ -28,13 +28,15 @@ type Shape = 'sedan' | 'van' | 'coach';
 const PRESENTATION: Record<string, { shape: Shape; idealFor: string; UseIcon: LucideIcon }> = {
   car: { shape: 'sedan', idealFor: 'Airport runs & executive trips', UseIcon: PlaneTakeoff },
   bus_hiace: { shape: 'van', idealFor: 'Family, church & office groups', UseIcon: UsersRound },
+  bus_hiace_18: { shape: 'van', idealFor: 'Larger groups, tours & staff buses', UseIcon: UsersRound },
   bus_coaster: { shape: 'coach', idealFor: 'Weddings, tours & big events', UseIcon: PartyPopper },
 };
 
 /** Shown until the API answers (mirrors the backend seed). */
 const FALLBACK_FLEET: VehicleTypeSummary[] = [
   { id: 'car', slug: 'car', name: 'Car', description: 'Chauffeur-driven saloon car', seatCapacity: 4, maxQuantity: 4, isActive: true, sortOrder: 0, imageFolder: 'car' },
-  { id: 'bus_hiace', slug: 'bus_hiace', name: 'Toyota Hiace bus', description: 'Chauffeur-driven 14-seater bus', seatCapacity: 14, maxQuantity: null, isActive: true, sortOrder: 1, imageFolder: 'bus_hiace' },
+  { id: 'bus_hiace', slug: 'bus_hiace', name: 'Toyota Hiace bus (14-seater)', description: 'Chauffeur-driven Toyota Hiace, 14 seats', seatCapacity: 14, maxQuantity: null, isActive: true, sortOrder: 1, imageFolder: 'toyota-hiace' },
+  { id: 'bus_hiace_18', slug: 'bus_hiace_18', name: 'Toyota Hiace bus (18-seater)', description: 'Chauffeur-driven high-roof Toyota Hiace, 18 seats', seatCapacity: 18, maxQuantity: null, isActive: true, sortOrder: 1, imageFolder: 'toyota-hiace-18' },
   { id: 'bus_coaster', slug: 'bus_coaster', name: 'Coaster bus', description: 'Chauffeur-driven 28-seater coach', seatCapacity: 28, maxQuantity: null, isActive: true, sortOrder: 2, imageFolder: 'bus_coaster' },
 ];
 

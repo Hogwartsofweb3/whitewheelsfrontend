@@ -7,6 +7,8 @@ import { listUsers, createUser, changeRole, changeStatus } from '@/lib/api/users
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { PasswordStrength } from '@/components/auth/PasswordStrength';
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/lib/password';
 import { Modal } from '@/components/ui/Modal';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useAuthStore } from '@/store/auth';
@@ -347,12 +349,17 @@ export default function AdminUsersPage() {
             label="Temporary password"
             type="password"
             autoComplete="new-password"
-            minLength={12}
-            maxLength={128}
+            minLength={PASSWORD_MIN_LENGTH}
+            maxLength={PASSWORD_MAX_LENGTH}
             required
-            hint="At least 12 characters. Share it securely with the new staff member."
+            hint="Share it securely with the new staff member."
             value={newStaff.password}
             onChange={(event) => setNewStaff({ ...newStaff, password: event.target.value })}
+          />
+          <PasswordStrength
+            className="!mt-2"
+            password={newStaff.password}
+            personal={[newStaff.fullName, newStaff.email]}
           />
           <label className="flex flex-col gap-1.5 text-sm font-medium text-white/80">
             Initial role
