@@ -32,6 +32,13 @@ html.dark {
   --scene-cloud: 255 255 255;
   --scene-cloud-a: 0.06;
   --scene-sun-a: 0.85;
+  /* Chat bubbles: outgoing is a deep brand amber, incoming a raised surface. */
+  --bubble-out: 92 64 6;
+  --bubble-out-fg: 255 248 235;
+  --bubble-in: 31 31 31;
+  --bubble-in-fg: 240 240 240;
+  --bubble-tick-read: 56 189 248;
+  --chat-wall: 13 13 13;
 }
 
 html.light {
@@ -58,6 +65,12 @@ html.light {
   --scene-cloud: 255 255 255;
   --scene-cloud-a: 0.85;
   --scene-sun-a: 1;
+  --bubble-out: 255 233 186;
+  --bubble-out-fg: 33 26 8;
+  --bubble-in: 255 255 255;
+  --bubble-in-fg: 17 17 17;
+  --bubble-tick-read: 2 132 199;
+  --chat-wall: 241 238 230;
 }
 
 /* Light mode: only gold text gets the deeper shade; bg-gold buttons stay bright. */
@@ -224,3 +237,74 @@ body {
 /* Scrollable without a visible scrollbar (sidebars). Wheel, touch and keyboard still scroll. */
 .scrollbar-hidden { scrollbar-width: none; -ms-overflow-style: none; }
 .scrollbar-hidden::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
+
+/* ------------------------------------------------------------------ chat */
+.chat-wall {
+  background-color: rgb(var(--chat-wall));
+  background-image: radial-gradient(rgb(var(--gold) / 0.05) 1px, transparent 1px);
+  background-size: 18px 18px;
+  overflow-anchor: none; /* scroll position is managed when older pages load */
+}
+.chat-row { content-visibility: auto; contain-intrinsic-size: auto 48px; }
+.chat-bubble {
+  position: relative;
+  border-radius: 8px;
+  box-shadow: 0 1px 0.5px rgb(0 0 0 / 0.13);
+}
+.chat-bubble-out { background: rgb(var(--bubble-out)); color: rgb(var(--bubble-out-fg)); }
+.chat-bubble-in { background: rgb(var(--bubble-in)); color: rgb(var(--bubble-in-fg)); }
+/* The WhatsApp tail: only on the first bubble of a run from the same sender. */
+.chat-bubble-out.chat-tail { border-top-right-radius: 0; }
+.chat-bubble-in.chat-tail { border-top-left-radius: 0; }
+.chat-tail::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 8px;
+  height: 13px;
+}
+.chat-bubble-out.chat-tail::before {
+  right: -8px;
+  background: rgb(var(--bubble-out));
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+.chat-bubble-in.chat-tail::before {
+  left: -8px;
+  background: rgb(var(--bubble-in));
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+}
+.chat-tick-read { color: rgb(var(--bubble-tick-read)); }
+.chat-flash { animation: chat-flash 1.4s ease-out; }
+@keyframes chat-flash {
+  0%, 30% { box-shadow: 0 0 0 3px rgb(var(--gold) / 0.7); }
+  100% { box-shadow: 0 1px 0.5px rgb(0 0 0 / 0.13); }
+}
+.chat-typing-dots { display: inline-flex; gap: 3px; align-items: center; }
+.chat-typing-dots span {
+  width: 6px; height: 6px; border-radius: 9999px;
+  background: currentColor; opacity: 0.4;
+  animation: chat-dot 1.2s infinite ease-in-out;
+}
+.chat-typing-dots span:nth-child(2) { animation-delay: 0.15s; }
+.chat-typing-dots span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes chat-dot {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+  30% { transform: translateY(-3px); opacity: 1; }
+}
+/* New bubbles: compositor-only (transform + opacity), ~180 ms, no layout work. */
+.chat-enter { animation: chat-enter 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both; will-change: transform, opacity; }
+.chat-enter-out { transform-origin: bottom right; }
+.chat-enter-in { transform-origin: bottom left; }
+@keyframes chat-enter {
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+.chat-fade-in { animation: chat-fade 150ms ease-out both; }
+.chat-zoom-in { animation: chat-zoom 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes chat-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes chat-zoom { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+.chat-pop { animation: chat-zoom 160ms ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .chat-typing-dots span, .chat-flash, .chat-enter, .chat-fade-in, .chat-zoom-in, .chat-pop { animation: none; }
+}

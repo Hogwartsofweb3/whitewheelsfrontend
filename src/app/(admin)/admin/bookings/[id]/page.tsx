@@ -22,9 +22,11 @@ import { Badge } from '@/components/ui/Badge';
 import { BookingActions } from '@/components/admin/BookingActions';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { getAdminBooking } from '@/lib/api/bookings';
+import { DraftIssues } from '@/components/booking/DraftIssues';
 import { extractApiError } from '@/lib/api/client';
 import { formatCurrency } from '@/lib/utils';
 import { fleetLabel } from '@/lib/fleet';
+import { tripTypeLabel } from '@/types/booking';
 
 function formatDate(value: string | null) {
   if (!value) return 'Not provided';
@@ -160,7 +162,7 @@ export default function AdminBookingDetailPage() {
                 <div className="flex items-center gap-2 text-gold"><CalendarDays size={15} /><p className="text-xs font-semibold uppercase tracking-wider text-gray-500">Schedule</p></div>
                 <p className="mt-3 text-sm font-semibold text-white">{formatDate(booking.pickupDate)}</p>
                 {booking.returnDate && <p className="mt-1 text-xs text-gray-500">Return: {formatDate(booking.returnDate)}</p>}
-                <p className="mt-2 text-xs capitalize text-gray-500">{booking.tripType?.replaceAll('_', ' ') || 'Trip type not selected'}</p>
+                <p className="mt-2 text-xs text-gray-500">{tripTypeLabel(booking.tripType)}</p>
               </div>
               <div className="rounded-xl border border-border bg-surface-raised/40 p-4">
                 <div className="flex items-center gap-2 text-gold"><Car size={15} /><p className="text-xs font-semibold uppercase tracking-wider text-gray-500">Requested fleet</p></div>
@@ -363,7 +365,15 @@ export default function AdminBookingDetailPage() {
           </section>
         </aside>
       </div>
-      <BookingActions detail={query.data} />
+      {query.data.issues && query.data.issues.length > 0 && (
+        <DraftIssues
+          issues={query.data.issues}
+          onFix={() => document.getElementById('booking-actions')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+        />
+      )}
+      <div id="booking-actions" className="scroll-mt-24">
+        <BookingActions detail={query.data} />
+      </div>
     </div>
   );
 }

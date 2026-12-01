@@ -33,6 +33,12 @@ import {
 import { listStates } from '@/lib/api/pricing';
 import { formatCurrency } from '@/lib/utils';
 import { fleetLabel } from '@/lib/fleet';
+import { needsReturnDate } from '@/types/booking';
+import { NextStep } from '@/components/booking/NextStep';
+import { DraftIssues } from '@/components/booking/DraftIssues';
+import { FleetPicker, isFleetValid } from '@/components/booking/FleetPicker';
+import { fleetLines, selectionFromVehicles, toVehiclesInput, type FleetSelection } from '@/lib/fleet';
+import { listVehicleTypes } from '@/lib/api/vehicle-types';
 
 function localDateTime(value?: string | null) {
   if (!value) return '';
@@ -77,6 +83,16 @@ export default function BookingDetailPage() {
   });
   const states = useQuery({ queryKey: ['nigerian-states'], queryFn: listStates });
   const booking = bookingQuery.data;
+  // Only active types are listed, so anything switched off drops out of the picker.
+  const vehicleTypes = useQuery({
+    queryKey: ['vehicle-types', 'public'],
+    queryFn: listVehicleTypes,
+    enabled: booking?.status === 'draft',
+  });
+  const [fleet, setFleet] = useState<FleetSelection>({});
+  useEffect(() => {
+    if (booking?.vehicles) setFleet(selectionFromVehicles(booking.vehicles));
+  }, [booking?.vehicles]);
 
   useEffect(() => {
     if (!booking) return;
@@ -99,7 +115,7 @@ export default function BookingDetailPage() {
   const update = useMutation({
     mutationFn: () => {
       if (!form.pickupDate) throw new Error('Choose a pickup date and time');
-      if (booking?.tripType !== 'one_way' && !form.returnDate) {
+      if (needsReturnDate(booking?.tripType) && !form.returnDate) {
         throw new Error('Choose a return date and time');
       }
       return updateBooking(id, {
@@ -116,6 +132,17 @@ export default function BookingDetailPage() {
     onSuccess: () => { toast.success('Draft updated'); refresh(); },
     onError: (error) => toast.error(extractApiError(error)),
   });
+  const saveVehicles = useMutation({
+    mutationFn: () => {
+      const lines = fleetLines(fleet, vehicleTypes.data);
+      if (!lines.length) throw new Error('Choose at least one vehicle');
+      return updateBooking(id, { vehicles: toVehiclesInput(lines) });
+    },
+    onSuccess: () => { toast.success('Vehicles updated'); refresh(); },
+    onError: (error) => toast.error(extractApiError(error)),
+  });
+  const scrollToSection = (sectionId: string) =>
+    document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const quote = useMutation({
     mutationFn: () => quoteBooking(id),
     onSuccess: () => { toast.success('Quote is ready'); refresh(); },
@@ -207,9 +234,32 @@ export default function BookingDetailPage() {
         </div>
       </section>
 
+      {booking.issues && booking.issues.length > 0 && (
+        <DraftIssues
+          issues={booking.issues}
+          onFix={(fix) =>
+            fix === 'price' ? quote.mutate() : scrollToSection(fix === 'vehicles' ? 'draft-vehicles' : 'draft-trip')
+          }
+        />
+      )}
+
+      <NextStep
+        blocked={Boolean(booking.issues?.some((issue) => issue.severity === 'blocking'))}
+        status={booking.status}
+        hasQuote={Boolean(booking.quote)}
+        totalKobo={booking.quote?.totalKobo ?? booking.totalAmount}
+        balanceKobo={booking.balanceDue ?? Math.max(0, booking.totalAmount - booking.amountPaid)}
+        balanceDueAt={booking.balanceDueAt ?? null}
+        expiresAt={booking.expiresAt ?? null}
+        bookedByStaff={Boolean(booking.createdByStaff)}
+        busy={quote.isPending || payment.isPending}
+        onGetPrice={() => quote.mutate()}
+        onPay={(option) => payment.mutate(option)}
+      />
+
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
         <section className="space-y-5">
-          <article className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
+          <article id="draft-trip" className="scroll-mt-24 rounded-2xl border border-border bg-surface p-5 sm:p-6">
             <div className="flex items-center gap-3">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold/10 text-gold"><MapPin size={18} /></span>
               <div><h2 className="font-bold text-white">Trip requirements</h2><p className="mt-1 text-xs text-gray-500">Pickup, destination and travel schedule</p></div>
@@ -221,7 +271,7 @@ export default function BookingDetailPage() {
                 <label className="text-xs text-gray-400 sm:col-span-2">Pickup address<input required minLength={3} maxLength={300} value={form.pickupLocation} onChange={(event) => setForm((value) => ({ ...value, pickupLocation: event.target.value }))} className="mt-1.5 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-sm text-white" /></label>
                 <label className="text-xs text-gray-400 sm:col-span-2">Destination address<input required minLength={3} maxLength={300} value={form.dropoffLocation} onChange={(event) => setForm((value) => ({ ...value, dropoffLocation: event.target.value }))} className="mt-1.5 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-sm text-white" /></label>
                 <DateTimePicker label="Pickup date and time" value={form.pickupDate} onChange={(value) => setForm((formValue) => ({ ...formValue, pickupDate: value ?? '' }))} />
-                {booking.tripType !== 'one_way' && <DateTimePicker label="Return date and time" value={form.returnDate} minValue={form.pickupDate} onChange={(value) => setForm((formValue) => ({ ...formValue, returnDate: value ?? '' }))} />}
+                {needsReturnDate(booking.tripType) && <DateTimePicker label="Return date and time" value={form.returnDate} minValue={form.pickupDate} onChange={(value) => setForm((formValue) => ({ ...formValue, returnDate: value ?? '' }))} />}
                 <label className="text-xs text-gray-400">Passenger count<input required type="text" inputMode="numeric" pattern="[0-9]*" value={form.groupSize} onChange={(event) => setForm((value) => ({ ...value, groupSize: event.target.value.replace(/\D/g, '') }))} className="mt-1.5 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-sm text-white" /></label>
                 <div className="flex items-end"><button type="submit" disabled={update.isPending} className="rounded-lg border border-gold/30 px-4 py-2.5 text-sm font-semibold text-gold disabled:opacity-50">{update.isPending ? 'Saving…' : 'Save draft details'}</button></div>
               </form>
@@ -234,6 +284,24 @@ export default function BookingDetailPage() {
               </div>
             )}
           </article>
+
+          {isDraft && (
+            <article id="draft-vehicles" className="scroll-mt-24 rounded-2xl border border-border bg-surface p-5 sm:p-6">
+              <h2 className="font-bold text-white">Vehicles</h2>
+              <p className="mt-1 text-xs text-gray-500">Change the mix any time before paying. Only vehicles available now are listed.</p>
+              <div className="mt-4">
+                <FleetPicker compact types={vehicleTypes.data ?? []} value={fleet} onChange={setFleet} groupSize={booking.groupSize ?? 0} />
+              </div>
+              <button
+                type="button"
+                onClick={() => saveVehicles.mutate()}
+                disabled={saveVehicles.isPending || !isFleetValid(vehicleTypes.data ?? [], fleet, booking.groupSize ?? 0)}
+                className="mt-4 w-full rounded-xl bg-gold px-4 py-3 text-sm font-bold text-black transition-transform active:scale-[0.98] disabled:opacity-40 sm:w-auto"
+              >
+                {saveVehicles.isPending ? 'Saving…' : 'Save vehicles'}
+              </button>
+            </article>
+          )}
 
           <article className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
             <div className="flex items-center justify-between gap-3">

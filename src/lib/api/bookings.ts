@@ -157,3 +157,22 @@ export async function cancelBooking(id: string, reason?: string) {
   );
   return res.data;
 }
+
+/** What a customer may book alone; bigger groups are arranged by staff (chat). */
+export async function getBookingLimits(): Promise<{ maxPassengersPerBooking: number }> {
+  const { data } = await apiClient.get<{ data: { maxPassengersPerBooking: number } }>('/api/v1/bookings/limits');
+  return data.data;
+}
+
+export interface CustomerMatch {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+}
+
+/** Booking desk: find a customer account to book for (2+ characters). */
+export async function searchCustomers(search: string): Promise<CustomerMatch[]> {
+  const { data } = await apiClient.get<{ data: CustomerMatch[] }>('/api/v1/admin/customers', { params: { search } });
+  return data.data;
+}

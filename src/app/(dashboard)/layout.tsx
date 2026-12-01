@@ -8,6 +8,9 @@ import { Sidebar } from '@/components/layout/Sidebar';
 import { isBackOfficeRole, ROUTES } from '@/lib/constants';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { FullPageLoader } from '@/components/ui/BrandLoader';
+import { ChatProvider } from '@/components/chat/ChatProvider';
+import { ChatWidget } from '@/components/chat/ChatWidget';
+import { useChatStore } from '@/store/chat';
 
 function currentPageTitle(pathname: string) {
   if (pathname.startsWith(ROUTES.NEW_BOOKING)) return 'Book a ride';
@@ -39,7 +42,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   if (!isAuthenticated) return null;
 
+  const isCustomer = user?.role === 'user';
+  const openChat = (conversationId: string) =>
+    isCustomer
+      ? useChatStore.getState().openWidget({ conversationId })
+      : router.push(`/admin/chat?c=${conversationId}`);
+
   return (
+    <ChatProvider onOpen={openChat}>
     <div className="relative flex min-h-screen bg-surface-dark">
       <div
         className="pointer-events-none fixed inset-0"
@@ -103,8 +113,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
         </header>
 
-        <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+        {/* Bottom room so the floating chat button never covers page actions on phones. */}
+        <main className={`min-w-0 flex-1 p-4 sm:p-6 lg:p-8 ${isCustomer ? "pb-24 sm:pb-24" : ""}`}>{children}</main>
       </div>
+      {isCustomer && <ChatWidget />}
     </div>
+    </ChatProvider>
   );
 }

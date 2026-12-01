@@ -384,11 +384,12 @@ function BookingEditor({
       </Section>
       <Section title="Booking timing and limits" description="Set how early customers can book and how long unfinished bookings remain active.">
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          <NumberField label="Maximum passengers per booking" value={asNumber(value.maxPassengersPerBooking)} min={1} max={10000} onChange={(next) => update('maxPassengersPerBooking', next)} help="Largest group size a customer can request." />
+          <NumberField label="Maximum passengers per booking" value={asNumber(value.maxPassengersPerBooking)} min={1} max={10000} onChange={(next) => update('maxPassengersPerBooking', next)} help="Largest group a customer can book alone. Bigger groups are sent to chat; staff bookings have no limit." />
           <NumberField label="Minimum notice before pickup" value={asNumber(value.minLeadTimeHours)} min={0} max={720} unit="hours" step={0.5} onChange={(next) => update('minLeadTimeHours', next)} help="Customers cannot request a pickup sooner than this." />
           <NumberField label="How far ahead customers can book" value={asNumber(value.maxAdvanceDays)} min={1} max={730} unit="days" onChange={(next) => update('maxAdvanceDays', next)} />
-          <NumberField label="Unfinished booking expiry" value={asNumber(value.draftExpiryMinutes)} min={5} max={43200} unit="minutes" onChange={(next) => update('draftExpiryMinutes', next)} help="Time allowed to finish a booking request." />
-          <NumberField label="Pending payment expiry" value={asNumber(value.pendingPaymentExpiryMinutes)} min={5} max={10080} unit="minutes" onChange={(next) => update('pendingPaymentExpiryMinutes', next)} help="Time allowed to complete payment after a booking is accepted." />
+          <NumberField label="Keep customer drafts" value={Math.round((asNumber(value.draftExpiryMinutes) / 1440) * 100) / 100} min={0.5} max={30} step={0.5} unit="days" onChange={(next) => update('draftExpiryMinutes', Math.max(5, Math.round(next * 1440)))} help="Unpaid drafts a customer started are removed after this long without changes. Drafts hold no vehicles. Never kept past the pickup cut-off." />
+          <NumberField label="Keep drafts our team made" value={Math.round((asNumber(value.staffDraftExpiryMinutes) / 1440) * 100) / 100} min={0.5} max={30} step={0.5} unit="days" onChange={(next) => update('staffDraftExpiryMinutes', Math.max(5, Math.round(next * 1440)))} help="Same, for bookings staff created for a customer, so they have time to review and pay." />
+          <NumberField label="Checkout hold" value={asNumber(value.pendingPaymentExpiryMinutes)} min={5} max={10080} unit="minutes" onChange={(next) => update('pendingPaymentExpiryMinutes', next)} help="Vehicles are reserved this long once a customer starts paying. Keep it short so unpaid checkouts don't block buses." />
           <NumberField label="Payment session duration" value={asNumber(value.paymentAttemptTtlMinutes)} min={5} max={1440} unit="minutes" onChange={(next) => update('paymentAttemptTtlMinutes', next)} help="How long a payment page or link remains active." />
         </div>
       </Section>

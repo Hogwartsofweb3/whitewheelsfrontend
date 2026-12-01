@@ -14,6 +14,11 @@ import {
 } from 'lucide-react';
 import { FleetPicker, isFleetValid } from '@/components/booking/FleetPicker';
 import { fleetLines, fleetTotals, toVehiclesInput } from '@/lib/fleet';
+import { TRIP_TYPES, needsReturnDate, tripTypeLabel } from '@/types/booking';
+import { getBookingLimits } from '@/lib/api/bookings';
+import { apiErrorCode } from '@/lib/api/client';
+import { LargeGroupNotice } from '@/components/booking/LargeGroupNotice';
+import { useChatStore } from '@/store/chat';
 import toast from 'react-hot-toast';
 import { useBookingStore } from '@/store/booking';
 import { ROUTES } from '@/lib/constants';
@@ -32,7 +37,13 @@ import {
 } from '@/lib/api/vehicle-types';
 import { formatCurrency } from '@/lib/utils';
 
-const MAX_PASSENGERS = 500;
+/** Fallback until the API answers; the real number is an admin setting. */
+const DEFAULT_MAX_PASSENGERS = 500;
+
+function useMaxPassengers() {
+  const limits = useQuery({ queryKey: ['booking-limits'], queryFn: getBookingLimits, staleTime: 10 * 60_000 });
+  return limits.data?.maxPassengersPerBooking ?? DEFAULT_MAX_PASSENGERS;
+}
 const STEP_LABELS = ['Trip Type', 'Vehicle', 'Route & Date', 'Review'];
 
 function Steps({ current }: { current: number }) {
@@ -79,11 +90,14 @@ function Step1() {
       {bookingType === 'ride' && (
         <div>
           <h3 className="mb-3 font-semibold text-white">Trip direction</h3>
-          <div className="flex gap-3">
-            {[{ value: 'one_way' as const, label: 'One Way' }, { value: 'round_trip' as const, label: 'Round Trip' }].map(({ value, label }) => (
-              <button key={value} type="button" onClick={() => setField('tripType', value)} className={`flex-1 rounded-xl border py-3 text-sm font-medium transition-all ${
-                tripType === value ? 'border-gold bg-gold/10 text-gold' : 'border-border text-gray-400 hover:border-gold/40'
-              }`}>{label}</button>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {TRIP_TYPES.map(({ value, label, description }) => (
+              <button key={value} type="button" onClick={() => setField('tripType', value)} className={`rounded-xl border px-3 py-3 text-left transition-all ${
+                tripType === value ? 'border-gold bg-gold/10' : 'border-border hover:border-gold/40'
+              }`}>
+                <span className={`block text-sm font-medium ${tripType === value ? 'text-gold' : 'text-white'}`}>{label}</span>
+                <span className="mt-0.5 block text-xs text-gray-500">{description}</span>
+              </button>
             ))}
           </div>
           {tripType && <p className="mt-2 rounded-lg border border-border bg-surface p-3 text-xs text-gray-400">Pay in full or request a deposit if your pickup date meets the deposit policy. Final availability and pricing are confirmed by the booking quote.</p>}
@@ -95,6 +109,7 @@ function Step1() {
 
 function Step2() {
   const { bookingType, groupSize, fleet, setField } = useBookingStore();
+  const maxPassengers = useMaxPassengers();
   const [passengerInput, setPassengerInput] = useState(String(groupSize));
   const types = useQuery({ queryKey: ['vehicle-types', 'public'], queryFn: listVehicleTypes });
   const rates = useQueries({
@@ -131,9 +146,9 @@ function Step2() {
           type="text"
           inputMode="numeric"
           pattern="[0-9]*"
-          maxLength={3}
+          maxLength={5}
           autoComplete="off"
-          placeholder="1–500"
+          placeholder={`1–${maxPassengers}`}
           value={passengerInput}
           onChange={(event) => {
             const value = event.target.value.replace(/\D/g, '');
@@ -150,8 +165,8 @@ function Step2() {
           className="w-40 rounded-xl border border-border bg-surface px-4 py-3 text-white placeholder:text-gray-600 focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/20"
         />
         <span className="ml-3 text-sm text-gray-500">passengers</span>
-        <p id="passenger-count-hint" className="mt-2 max-w-lg text-xs leading-5 text-gray-500">Requests are accepted for groups of 1–500. Your vehicles need at least one seat per passenger.</p>
-        {groupSize > MAX_PASSENGERS && <p role="alert" className="mt-2 text-sm text-red-400">The current request limit is {MAX_PASSENGERS} passengers.</p>}
+        <p id="passenger-count-hint" className="mt-2 max-w-lg text-xs leading-5 text-gray-500">You can book up to {maxPassengers} passengers here; our team books bigger groups for you. Your vehicles need at least one seat per passenger.</p>
+        {groupSize > maxPassengers && <LargeGroupNotice max={maxPassengers} />}
       </div>
 
       {types.isPending ? (
@@ -231,7 +246,7 @@ function Step3() {
       ))}
       <div className="grid gap-4 sm:grid-cols-2">
         <DateTimePicker label="Pickup date and time" value={pickupDate} onChange={(value) => setField('pickupDate', value)} />
-        {tripType === 'round_trip' && (
+        {needsReturnDate(tripType) && (
           <DateTimePicker label="Return date and time" value={dropoffDate} minValue={pickupDate ?? undefined} onChange={(value) => setField('dropoffDate', value)} />
         )}
       </div>
@@ -257,7 +272,7 @@ function Step4() {
   const totals = fleetTotals(lines);
   const vehiclesInput = toVehiclesInput(lines);
   const from = pickupDate?.slice(0, 10) ?? '';
-  const to = tripType === 'round_trip' && dropoffDate ? dropoffDate.slice(0, 10) : from;
+  const to = needsReturnDate(tripType) && dropoffDate ? dropoffDate.slice(0, 10) : from;
   const estimate = useQuery({
     queryKey: ['price-estimate', vehiclesInput, tripType, originState, destinationState, pickupDate, dropoffDate],
     queryFn: () => estimatePrice({
@@ -266,9 +281,9 @@ function Step4() {
       originState,
       destinationState,
       pickupDate: new Date(pickupDate!).toISOString(),
-      ...(tripType === 'round_trip' && dropoffDate ? { returnDate: new Date(dropoffDate).toISOString() } : {}),
+      ...(needsReturnDate(tripType) && dropoffDate ? { returnDate: new Date(dropoffDate).toISOString() } : {}),
     }),
-    enabled: Boolean(bookingType === 'ride' && lines.length && tripType && originState && destinationState && pickupDate && (tripType !== 'round_trip' || dropoffDate)),
+    enabled: Boolean(bookingType === 'ride' && lines.length && tripType && originState && destinationState && pickupDate && (!needsReturnDate(tripType) || dropoffDate)),
     retry: false,
   });
   // Only types with a fleet limit can run out; unlimited types are sourced on demand.
@@ -293,7 +308,7 @@ function Step4() {
 
   const estimateData: PriceEstimate | undefined = estimate.data;
   const rows = [
-    { label: 'Trip', value: tripType === 'one_way' ? 'One way' : 'Round trip' },
+    { label: 'Trip', value: tripTypeLabel(tripType) },
     ...lines.map((line) => ({
       label: line.type.name,
       value: `${line.quantity} × ${line.type.seatCapacity} seats = ${line.quantity * line.type.seatCapacity} seats`,
@@ -302,7 +317,7 @@ function Step4() {
     { label: 'Pickup', value: `${stateName(originState)} · ${pickupLocation || '—'}` },
     { label: 'Destination', value: `${stateName(destinationState)} · ${dropoffLocation || '—'}` },
     { label: 'Pickup date', value: pickupDate ? new Date(pickupDate).toLocaleString('en-NG') : '—' },
-    ...(tripType === 'round_trip' ? [{ label: 'Return', value: dropoffDate ? new Date(dropoffDate).toLocaleString('en-NG') : '—' }] : []),
+    ...(needsReturnDate(tripType) ? [{ label: 'Return', value: dropoffDate ? new Date(dropoffDate).toLocaleString('en-NG') : '—' }] : []),
     { label: 'Passengers', value: `${groupSize} passenger${groupSize === 1 ? '' : 's'}` },
   ];
 
@@ -368,6 +383,7 @@ export default function NewBookingPage() {
   const router = useRouter();
   const client = useQueryClient();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const maxPassengers = useMaxPassengers();
   const {
     step,
     nextStep,
@@ -389,7 +405,7 @@ export default function NewBookingPage() {
     if (step === 1) return Boolean(bookingType && (bookingType === 'courier' || tripType));
     if (step === 2) {
       if (bookingType === 'courier') return true;
-      if (groupSize < 1 || groupSize > MAX_PASSENGERS) return false;
+      if (groupSize < 1 || groupSize > maxPassengers) return false;
       return isFleetValid(types.data ?? [], fleet, groupSize);
     }
     if (step === 3) {
@@ -400,7 +416,7 @@ export default function NewBookingPage() {
         pickupLocation.trim() &&
         dropoffLocation.trim() &&
         pickupDate &&
-        (tripType !== 'round_trip' || dropoffDate),
+        (!needsReturnDate(tripType) || dropoffDate),
       );
     }
     return true;
@@ -424,7 +440,7 @@ export default function NewBookingPage() {
         pickupLocation: pickupLocation.trim(),
         dropoffLocation: dropoffLocation.trim(),
         pickupDate: new Date(pickupDate).toISOString(),
-        ...(tripType === 'round_trip' && dropoffDate ? { returnDate: new Date(dropoffDate).toISOString() } : {}),
+        ...(needsReturnDate(tripType) && dropoffDate ? { returnDate: new Date(dropoffDate).toISOString() } : {}),
         groupSize,
         passengerCountConfirmed: true,
       });
@@ -433,6 +449,8 @@ export default function NewBookingPage() {
       router.push(`/bookings/${booking.id}`);
     } catch (error) {
       toast.error(extractApiError(error));
+      // Too big to self-book (limit changed meanwhile): hand over to the team.
+      if (apiErrorCode(error) === 'GROUP_TOO_LARGE') useChatStore.getState().openWidget();
     } finally {
       setIsSubmitting(false);
     }

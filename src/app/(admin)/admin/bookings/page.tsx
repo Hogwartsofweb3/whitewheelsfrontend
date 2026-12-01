@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -23,7 +24,8 @@ import { createAdminBooking, exportAdminBookings, listAdminBookings } from '@/li
 import { extractApiError } from '@/lib/api/client';
 import { formatCurrency } from '@/lib/utils';
 import { fleetLabel } from '@/lib/fleet';
-import type { TripStatus } from '@/types/booking';
+import { TRIP_TYPES, needsReturnDate, type TripStatus } from '@/types/booking';
+import { CustomerPicker, type BookFor } from '@/components/admin/CustomerPicker';
 import { listStates } from '@/lib/api/pricing';
 import { listVehicleTypes } from '@/lib/api/vehicle-types';
 import { FleetPicker } from '@/components/booking/FleetPicker';
@@ -66,14 +68,14 @@ function formatDate(value: string | null) {
 }
 
 export default function AdminBookingsPage() {
+  const router = useRouter();
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<TripStatus | ''>('');
   const [search, setSearch] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
+  const [bookFor, setBookFor] = useState<BookFor>({ kind: 'account', customer: null });
   const [draft, setDraft] = useState({
-    fullName: '',
-    phone: '',
     tripType: 'one_way',
     originState: '',
     destinationState: '',
@@ -104,13 +106,16 @@ export default function AdminBookingsPage() {
       const lines = fleetLines(fleet, vehicles.data);
       if (!lines.length) throw new Error('Choose at least one vehicle');
       if (!draft.pickupDate) throw new Error('Choose a pickup date and time');
-      if (draft.tripType === 'round_trip' && !draft.returnDate) {
+      if (needsReturnDate(draft.tripType) && !draft.returnDate) {
         throw new Error('Choose a return date and time');
       }
       const groupSize = Number(draft.groupSize);
+      if (bookFor.kind === 'account' && !bookFor.customer) throw new Error('Choose the customer this booking is for');
       return createAdminBooking({
         type: 'ride',
-        guest: { fullName: draft.fullName.trim(), phone: draft.phone.trim() },
+        ...(bookFor.kind === 'account'
+          ? { userId: bookFor.customer!.id }
+          : { guest: { fullName: bookFor.fullName.trim(), phone: bookFor.phone.trim() } }),
         tripType: draft.tripType,
         vehicles: toVehiclesInput(lines),
         originState: draft.originState,
@@ -118,16 +123,20 @@ export default function AdminBookingsPage() {
         pickupLocation: draft.pickupLocation.trim(),
         dropoffLocation: draft.dropoffLocation.trim(),
         pickupDate: new Date(draft.pickupDate).toISOString(),
-        ...(draft.tripType === 'round_trip' && draft.returnDate ? { returnDate: new Date(draft.returnDate).toISOString() } : {}),
+        ...(needsReturnDate(draft.tripType) && draft.returnDate ? { returnDate: new Date(draft.returnDate).toISOString() } : {}),
         groupSize,
         passengerCountConfirmed: true,
       });
     },
-    onSuccess: () => {
-      toast.success('Walk-in draft created');
+    onSuccess: (booking: { id?: string }) => {
+      toast.success(bookFor.kind === 'account' ? `Draft created in ${bookFor.customer?.fullName ?? 'the customer'}'s account` : 'Walk-in draft created');
       setCreateOpen(false);
       setFleet({});
-      setDraft({ fullName: '', phone: '', tripType: 'one_way', originState: '', destinationState: '', pickupLocation: '', dropoffLocation: '', pickupDate: '', returnDate: '', groupSize: '1' });
+      setBookFor({ kind: 'account', customer: null });
+      void queryClient.invalidateQueries({ queryKey: ['admin-bookings'] });
+      // Next step (quote, then payment) happens on the booking page.
+      if (booking?.id) router.push(`/admin/bookings/${booking.id}`);
+      setDraft({ tripType: 'one_way', originState: '', destinationState: '', pickupLocation: '', dropoffLocation: '', pickupDate: '', returnDate: '', groupSize: '1' });
       void queryClient.invalidateQueries({ queryKey: ['admin-bookings'] });
     },
     onError: (error) => toast.error(extractApiError(error)),
@@ -170,10 +179,10 @@ export default function AdminBookingsPage() {
           </div>
 
           <div className="mt-6 flex flex-col gap-3 border-t border-border/80 pt-5 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-gray-500">Create a walk-in request or export the current results.</p>
+            <p className="text-xs text-gray-500">Book on a customer&apos;s behalf (large groups, or anyone who&apos;d rather not use the app), or export the current results.</p>
             <div className="flex flex-wrap items-center gap-2">
               <button type="button" onClick={() => setCreateOpen((value) => !value)} className="inline-flex items-center gap-2 rounded-xl bg-gold px-4 py-3 text-sm font-bold text-black transition-colors hover:bg-yellow-400">
-                <Plus size={16} /> Walk-in draft
+                <Plus size={16} /> Book for a customer
               </button>
               <button type="button" onClick={() => exportCsv.mutate()} disabled={exportCsv.isPending} className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface-raised/40 px-4 py-3 text-sm font-semibold text-white transition-colors hover:border-gold/40 hover:text-gold disabled:opacity-50">
                 <Download size={15} /> {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
@@ -186,18 +195,19 @@ export default function AdminBookingsPage() {
       {createOpen && (
         <form onSubmit={(event) => { event.preventDefault(); create.mutate(); }} className="grid gap-3 rounded-2xl border border-gold/20 bg-surface p-5 sm:grid-cols-2 lg:grid-cols-4">
           <div className="sm:col-span-2 lg:col-span-4">
-            <h2 className="font-bold text-white">Create a walk-in ride request</h2>
-            <p className="mt-1 text-xs text-gray-500">This creates an editable draft for a guest. Add a quote and record payment from the booking details.</p>
+            <h2 className="font-bold text-white">Book a ride for a customer</h2>
+            <p className="mt-1 text-xs text-gray-500">Creates a draft. On the next screen, get a quote; the customer can then pay in their app, or you record a payment. No passenger limit applies to staff bookings.</p>
           </div>
-          <Input required minLength={2} maxLength={100} label="Customer name" value={draft.fullName} onChange={(event) => setDraft({ ...draft, fullName: event.target.value })} />
-          <Input required inputMode="tel" label="Customer phone (E.164)" placeholder="+2348012345678" value={draft.phone} onChange={(event) => setDraft({ ...draft, phone: event.target.value })} />
-          <label className="text-xs font-semibold text-gray-400">Trip type<select value={draft.tripType} onChange={(event) => setDraft({ ...draft, tripType: event.target.value })} className="mt-1.5 block h-[46px] w-full rounded-lg border border-border bg-surface-raised px-3 text-sm text-white"><option value="one_way">One way</option><option value="round_trip">Round trip</option></select></label>
+          <div className="sm:col-span-2 lg:col-span-4">
+            <CustomerPicker value={bookFor} onChange={setBookFor} />
+          </div>
+          <label className="text-xs font-semibold text-gray-400">Trip type<select value={draft.tripType} onChange={(event) => setDraft({ ...draft, tripType: event.target.value })} className="mt-1.5 block h-[46px] w-full rounded-lg border border-border bg-surface-raised px-3 text-sm text-white">{TRIP_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</select></label>
           <label className="text-xs font-semibold text-gray-400">Origin state<select required value={draft.originState} onChange={(event) => setDraft({ ...draft, originState: event.target.value })} className="mt-1.5 block h-[46px] w-full rounded-lg border border-border bg-surface-raised px-3 text-sm text-white"><option value="">Choose state</option>{states.data?.filter((item) => item.canBeOrigin).map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
           <label className="text-xs font-semibold text-gray-400">Destination state<select required value={draft.destinationState} onChange={(event) => setDraft({ ...draft, destinationState: event.target.value })} className="mt-1.5 block h-[46px] w-full rounded-lg border border-border bg-surface-raised px-3 text-sm text-white"><option value="">Choose state</option>{states.data?.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
           <Input required minLength={3} maxLength={300} label="Pickup address" value={draft.pickupLocation} onChange={(event) => setDraft({ ...draft, pickupLocation: event.target.value })} />
           <Input required minLength={3} maxLength={300} label="Destination address" value={draft.dropoffLocation} onChange={(event) => setDraft({ ...draft, dropoffLocation: event.target.value })} />
           <DateTimePicker label="Pickup date and time" value={draft.pickupDate} onChange={(value) => setDraft({ ...draft, pickupDate: value ?? '' })} />
-          {draft.tripType === 'round_trip' && <DateTimePicker label="Return date and time" value={draft.returnDate} minValue={draft.pickupDate} onChange={(value) => setDraft({ ...draft, returnDate: value ?? '' })} />}
+          {needsReturnDate(draft.tripType) && <DateTimePicker label="Return date and time" value={draft.returnDate} minValue={draft.pickupDate} onChange={(value) => setDraft({ ...draft, returnDate: value ?? '' })} />}
           <Input required type="number" min={1} max={10000} label="Passengers" value={draft.groupSize} onChange={(event) => setDraft({ ...draft, groupSize: event.target.value })} />
           <div className="sm:col-span-2 lg:col-span-4">
             <p className="mb-2 text-xs font-semibold text-gray-400">Vehicles</p>

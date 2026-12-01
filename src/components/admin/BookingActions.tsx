@@ -18,7 +18,7 @@ import {
   updateAdminBookingStatus,
 } from '@/lib/api/bookings';
 import { extractApiError } from '@/lib/api/client';
-import type { AdminBookingDetail } from '@/types/booking';
+import { needsReturnDate, type AdminBookingDetail } from '@/types/booking';
 import { useAuthStore } from '@/store/auth';
 
 function localDateTime(value: string | null) {
@@ -63,7 +63,7 @@ export function BookingActions({ detail }: { detail: AdminBookingDetail }) {
   const update = useMutation({
     mutationFn: () => {
       if (!route.pickupDate) throw new Error('Choose a pickup date and time');
-      if (booking.tripType !== 'one_way' && !route.returnDate) {
+      if (needsReturnDate(booking.tripType) && !route.returnDate) {
         throw new Error('Choose a return date and time');
       }
       const lines = fleetLines(fleet, vehicleTypes.data);
@@ -159,7 +159,7 @@ export function BookingActions({ detail }: { detail: AdminBookingDetail }) {
             <label className="text-xs text-gray-400 sm:col-span-2">Pickup address<input required value={route.pickupLocation} onChange={(event) => setRoute({ ...route, pickupLocation: event.target.value })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
             <label className="text-xs text-gray-400 sm:col-span-2">Destination address<input required value={route.dropoffLocation} onChange={(event) => setRoute({ ...route, dropoffLocation: event.target.value })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
             <DateTimePicker label="Pickup date and time" value={route.pickupDate} onChange={(value) => setRoute({ ...route, pickupDate: value ?? '' })} />
-            {booking.tripType !== 'one_way' && <DateTimePicker label="Return date and time" value={route.returnDate} minValue={route.pickupDate} onChange={(value) => setRoute({ ...route, returnDate: value ?? '' })} />}
+            {needsReturnDate(booking.tripType) && <DateTimePicker label="Return date and time" value={route.returnDate} minValue={route.pickupDate} onChange={(value) => setRoute({ ...route, returnDate: value ?? '' })} />}
             <label className="text-xs text-gray-400">Passengers<input required type="number" min={1} max={10000} value={route.groupSize} onChange={(event) => setRoute({ ...route, groupSize: event.target.value })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
             <div className="sm:col-span-2">
               <p className="mb-2 text-xs text-gray-400">Vehicles</p>

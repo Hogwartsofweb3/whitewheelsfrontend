@@ -1,5 +1,18 @@
 export type VehicleType = 'car' | 'bus_hiace' | 'bus_hiace_18' | 'bus_coaster' | 'bike';
-export type TripType = 'one_way' | 'round_trip';
+export type TripType = 'one_way' | 'round_trip_wait' | 'drop_and_return_later';
+
+/** Labels for the trip types the API accepts. Both round-trip kinds need a return date. */
+export const TRIP_TYPES: { value: TripType; label: string; description: string }[] = [
+  { value: 'one_way', label: 'One way', description: 'Drop-off only, no return leg.' },
+  { value: 'round_trip_wait', label: 'Round trip (driver waits)', description: 'The driver waits at the destination and brings you back.' },
+  { value: 'drop_and_return_later', label: 'Drop & return later', description: 'Dropped off now, picked up again on a later date.' },
+];
+
+export const tripTypeLabel = (value: string | null | undefined) =>
+  TRIP_TYPES.find((t) => t.value === value)?.label ?? 'Trip type not selected';
+
+export const needsReturnDate = (value: string | null | undefined) =>
+  value === 'round_trip_wait' || value === 'drop_and_return_later';
 export type TripStatus =
   | 'draft'
   | 'pending_payment'
@@ -20,6 +33,15 @@ export interface VehicleLine {
   name: string;
   seatCapacity: number;
   quantity: number | null;
+}
+
+/** Why a draft can't be booked as it is (fleet changed, dates too close, price hold ended). */
+export interface DraftIssue {
+  code: 'VEHICLE_UNAVAILABLE' | 'QUANTITY_OVER_LIMIT' | 'NOT_ENOUGH_FREE' | 'SEATS_SHORT' | 'PICKUP_TOO_SOON' | 'PRICE_EXPIRED';
+  message: string;
+  fix: 'vehicles' | 'dates' | 'price';
+  severity: 'blocking' | 'info';
+  vehicleType?: string;
 }
 
 export interface Booking {
@@ -46,6 +68,14 @@ export interface Booking {
   participants?: Participant[];
   totalAmount: number;
   amountPaid: number;
+  balanceDue?: number;
+  balanceDueAt?: string | null;
+  /** Made by our team on the customer's behalf (shown as "Booked for you"). */
+  createdByStaff?: boolean;
+  /** Drafts / unpaid checkouts: when they lapse if nothing else happens. */
+  expiresAt?: string | null;
+  /** Drafts only: what must change before it can be booked. */
+  issues?: DraftIssue[];
   createdAt: string;
 }
 
@@ -76,6 +106,8 @@ export interface AdminBookingRow {
 }
 
 export interface AdminBookingDetail {
+  /** Drafts only: what changed since it was made. */
+  issues?: DraftIssue[];
   booking: {
     id: string;
     reference: string;

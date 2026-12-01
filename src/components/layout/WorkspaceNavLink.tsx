@@ -12,6 +12,8 @@ interface WorkspaceNavLinkProps {
   active: boolean;
   collapsed: boolean;
   onNavigate?: () => void;
+  /** Small count bubble (e.g. unread messages); hidden when 0. */
+  badge?: number;
 }
 
 export function WorkspaceNavLink({
@@ -21,7 +23,9 @@ export function WorkspaceNavLink({
   active,
   collapsed,
   onNavigate,
+  badge = 0,
 }: WorkspaceNavLinkProps) {
+  const badgeText = badge > 99 ? '99+' : String(badge);
   const linkRef = useRef<HTMLAnchorElement>(null);
   const tooltipId = useId();
   const [tooltip, setTooltip] = useState<{ left: number; top: number } | null>(null);
@@ -50,7 +54,7 @@ export function WorkspaceNavLink({
         onMouseLeave={hideTooltip}
         onFocus={showTooltip}
         onBlur={hideTooltip}
-        aria-label={label}
+        aria-label={badge > 0 ? `${label}, ${badge} unread` : label}
         aria-current={active ? 'page' : undefined}
         aria-describedby={collapsed && tooltip ? tooltipId : undefined}
         className={`group relative flex items-center rounded-xl text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
@@ -68,6 +72,7 @@ export function WorkspaceNavLink({
             {/* Active marker: a short gold bar on the rail, not a box inside a box. */}
             {active && <span aria-hidden="true" className="absolute -left-[13px] top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-gold" />}
             <Icon size={19} strokeWidth={active ? 2 : 1.8} className={active ? 'text-gold' : 'text-gray-500 transition-colors group-hover:text-white'} />
+            {badge > 0 && <span aria-hidden="true" className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold text-black">{badgeText}</span>}
           </>
         ) : (
           <>
@@ -77,7 +82,8 @@ export function WorkspaceNavLink({
               <Icon size={17} strokeWidth={1.8} />
             </span>
             <span className="min-w-0 flex-1 truncate">{label}</span>
-            {active && <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />}
+            {badge > 0 && <span aria-hidden="true" className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-gold px-1.5 text-[11px] font-bold text-black">{badgeText}</span>}
+            {active && badge === 0 && <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />}
           </>
         )}
       </Link>

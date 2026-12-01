@@ -35,16 +35,29 @@ const REFRESH_EARLY_MS = 60_000;
 
 export const hasAccessToken = () => accessToken !== null;
 
+/** The current in-memory access token (for the chat socket handshake). Never persisted. */
+export const getAccessToken = () => accessToken;
+
+type TokenListener = (token: string | null) => void;
+const tokenListeners = new Set<TokenListener>();
+/** Notified whenever the token changes: refreshed (new string) or session ended (null). */
+export function onAccessTokenChange(listener: TokenListener): () => void {
+  tokenListeners.add(listener);
+  return () => tokenListeners.delete(listener);
+}
+
 /** Called by the auth store after login / signup / refresh, and with null on logout. */
 export function setSession(result: Pick<AuthResult, 'accessToken' | 'expiresIn'> | null): void {
   clearTimeout(refreshTimer);
   if (!result) {
     accessToken = null;
     expiresAt = 0;
+    tokenListeners.forEach((listener) => listener(null));
     return;
   }
   accessToken = result.accessToken;
   expiresAt = Date.now() + result.expiresIn * 1000;
+  tokenListeners.forEach((listener) => listener(accessToken));
   if (typeof window !== 'undefined') {
     const delay = Math.max(10_000, expiresAt - Date.now() - REFRESH_EARLY_MS);
     refreshTimer = setTimeout(() => void refreshSession(), delay);
@@ -148,4 +161,13 @@ export function extractApiError(err: unknown): string {
     return err.response?.data?.message ?? err.message;
   }
   return 'An unexpected error occurred.';
+}
+
+/** The API's stable error code (e.g. GROUP_TOO_LARGE), when there is one. */
+export function apiErrorCode(err: unknown): string | undefined {
+  if (axios.isAxiosError(err)) {
+    const code = (err.response?.data as { error?: { code?: unknown } } | undefined)?.error?.code;
+    return typeof code === 'string' ? code : undefined;
+  }
+  return undefined;
 }
