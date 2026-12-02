@@ -167,7 +167,7 @@ body {
 .group:hover .scene-city { transform: translateX(-10px); }
 .group:hover .scene-city-far { transform: translateX(-4px); }
 .group:hover .scene-body { animation: scene-bob 0.32s ease-in-out infinite alternate; }
-.group:hover .scene-beam { filter: brightness(1.6); }
+.group:hover .scene-beam { filter: brightness(1.35); }
 /* CSS filter replaces the SVG glow, so the hover glow is a stronger drop-shadow */
 .group:hover .scene-lamp { filter: drop-shadow(0 0 2px currentColor) drop-shadow(0 0 4px #FFF7E3); }
 

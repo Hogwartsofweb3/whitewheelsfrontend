@@ -77,15 +77,22 @@ function Wheel({ cx, r = 14 }: { cx: number; r?: number }) {
   );
 }
 
-/** Headlight beam thrown forward along the road. */
+/**
+ * Headlight light: no hard-edged wedge. A faint blurred spill ahead of the
+ * lamp, a soft pool where the light lands on the road, and a glow at the lamp.
+ */
 function Beam({ id, x, y }: { id: string; x: number; y: number }) {
   return (
-    <path
-      d={`M${x} ${y - 1.5} L${W + 10} ${y - 16} L${W + 10} ${GROUND + 4} Z`}
-      fill={`url(#${id}-beam)`}
-      className="scene-beam"
-      style={{ opacity: 'var(--scene-beam-a)' }}
-    />
+    <g className="scene-beam" style={{ opacity: 'var(--scene-beam-a)' }}>
+      <path
+        d={`M${x} ${y - 1} L${x + 80} ${y + 2} L${x + 90} ${GROUND} L${x + 4} ${GROUND - 6} Z`}
+        fill={`url(#${id}-beam)`}
+        filter={`url(#${id}-haze)`}
+        opacity="0.45"
+      />
+      <ellipse cx={x + 48} cy={GROUND + 1} rx="46" ry="4" fill={LAMP} opacity="0.3" filter={`url(#${id}-haze)`} />
+      <circle cx={x - 1} cy={y} r="9" fill={`url(#${id}-hotspot)`} />
+    </g>
   );
 }
 
@@ -108,7 +115,7 @@ function Backdrop({ id }: { id: string }) {
 
       {/* moon in dark mode, a pale sun in light mode */}
       <g style={{ opacity: 'var(--scene-moon-a)' }}>
-        <circle cx="334" cy="28" r="24" fill="#F4F1E8" opacity="0.07" />
+        <circle cx="334" cy="28" r="26" fill={`url(#${id}-halo)`} />
         <circle cx="334" cy="28" r="11" fill="#F4F1E8" mask={`url(#${id}-crescent)`} />
       </g>
       <g style={{ opacity: 'var(--scene-sun-a)' }}>
@@ -153,7 +160,9 @@ function Backdrop({ id }: { id: string }) {
         <path d="M352 54 Q352 48 340 48 L334 48 L334 51 L340 51 Q349 51 349 54 Z" />
       </g>
       <g style={{ opacity: 'var(--scene-night-a)' }}>
-        <path d={`M335 52 L310 ${HORIZON} L362 ${HORIZON} Z`} fill={`url(#${id}-cone)`} />
+        <path d={`M335 53 L316 ${HORIZON} L354 ${HORIZON} Z`} fill={`url(#${id}-cone)`} filter={`url(#${id}-haze)`} />
+        <ellipse cx="335" cy={HORIZON + 1} rx="24" ry="3" fill={LAMP} opacity="0.18" filter={`url(#${id}-haze)`} />
+        <circle cx="335" cy="52" r="8" fill={`url(#${id}-hotspot)`} />
         <circle cx="335" cy="51.5" r="2" fill={LAMP} filter={`url(#${id}-glow)`} />
       </g>
 
@@ -318,13 +327,23 @@ export function VehicleScene({ kind, className = '' }: { kind: SceneKind; classN
           <stop offset="1" style={{ stopColor: v('road-near') }} />
         </linearGradient>
         <linearGradient id={`${id}-cone`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={LAMP} stopOpacity="0.32" />
+          <stop offset="0" stopColor={LAMP} stopOpacity="0.22" />
           <stop offset="1" stopColor={LAMP} stopOpacity="0" />
         </linearGradient>
         <linearGradient id={`${id}-beam`} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor={LAMP} stopOpacity="0.55" />
+          <stop offset="0" stopColor={LAMP} stopOpacity="0.6" />
+          <stop offset="0.5" stopColor={LAMP} stopOpacity="0.15" />
           <stop offset="1" stopColor={LAMP} stopOpacity="0" />
         </linearGradient>
+        <radialGradient id={`${id}-hotspot`}>
+          <stop offset="0" stopColor={LAMP} stopOpacity="0.7" />
+          <stop offset="0.35" stopColor={LAMP} stopOpacity="0.2" />
+          <stop offset="1" stopColor={LAMP} stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id={`${id}-halo`}>
+          <stop offset="0.4" stopColor="#F4F1E8" stopOpacity="0.12" />
+          <stop offset="1" stopColor="#F4F1E8" stopOpacity="0" />
+        </radialGradient>
         {/* pearl-white body: bright crown, cooler toward the road */}
         <linearGradient id={`${id}-body`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#FFFFFF" />
@@ -365,6 +384,9 @@ export function VehicleScene({ kind, className = '' }: { kind: SceneKind; classN
         </filter>
         <filter id={`${id}-soft`} x="-20%" y="-200%" width="140%" height="500%">
           <feGaussianBlur stdDeviation="6" />
+        </filter>
+        <filter id={`${id}-haze`} x="-50%" y="-100%" width="200%" height="300%">
+          <feGaussianBlur stdDeviation="5" />
         </filter>
         <filter id={`${id}-blur`} x="-10%" y="-10%" width="120%" height="120%">
           <feGaussianBlur stdDeviation="1.2" />
