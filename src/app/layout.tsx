@@ -23,8 +23,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    // suppressHydrationWarning: the theme class is set by the inline script before React loads.
-    <html lang="en" className={`${inter.variable} dark`} suppressHydrationWarning>
+    // The theme class (light/dark) comes ONLY from the inline script, which reads the
+    // saved choice. It is deliberately not hard-coded here, so the server can never
+    // flip a light-mode user back to dark. Without a class, :root is the dark theme.
+    // suppressHydrationWarning: the script changes the class before React loads.
+    <html lang="en" className={inter.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>

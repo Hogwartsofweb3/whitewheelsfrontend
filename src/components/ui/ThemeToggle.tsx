@@ -75,6 +75,11 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
     const toDark = next === 'dark';
     // CSS uses this to stack the OLD (light) snapshot on top while it is absorbed.
     root.dataset.themeTransition = toDark ? 'to-dark' : 'to-light';
+    // The button's centre, so CSS can start the light page as a dot from the very
+    // first frame. Without it the full light page flashes before the JS animation
+    // starts (the "blank" screen when switching to light).
+    root.style.setProperty('--vt-x', `${x}px`);
+    root.style.setProperty('--vt-y', `${y}px`);
     const full = `circle(${radius}px at ${x}px ${y}px)`;
     const point = `circle(0px at ${x}px ${y}px)`;
 
@@ -91,7 +96,11 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
         },
       );
     });
-    transition.finished.finally(() => delete root.dataset.themeTransition);
+    transition.finished.finally(() => {
+      delete root.dataset.themeTransition;
+      root.style.removeProperty('--vt-x');
+      root.style.removeProperty('--vt-y');
+    });
   };
 
   const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
