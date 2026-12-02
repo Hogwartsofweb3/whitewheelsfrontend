@@ -27,20 +27,109 @@ function applyTheme(theme: Theme) {
   }
 }
 
-/** Fallback colour cross-fade length; keep in step with `html.theme-fade` in globals.css. */
-const FADE_MS = 450;
-let fadeTimer: number | undefined;
+const PUSH_MS = 600; // to light: the light bursts out of the button
+const SUCK_MS = 650; // to dark: the light is sucked back into it
+const easeOut = (t: number) => 1 - (1 - t) ** 3;
+const easeIn = (t: number) => t ** 3;
 
-type ViewTransition = { ready: Promise<void>; finished: Promise<void> };
-type ViewTransitionDocument = Document & { startViewTransition?: (update: () => void) => ViewTransition };
+/** Attributes that can point at an id (`url(#x)` or `#x`) inside SVG. */
+const ID_REF_ATTRS = ['fill', 'stroke', 'filter', 'mask', 'clip-path', 'href', 'xlink:href', 'style', 'marker-start', 'marker-mid', 'marker-end'];
 
 /**
- * Animated theme switch (View Transitions API), anchored on the button:
- *  - to light: the light bursts out of the button and pushes the dark away
- *    (the new, light page grows over the old one as a circle);
- *  - to dark: the light is sucked back into the button
- *    (the old, light page shrinks to a dot over the new, dark page).
- * Browsers without View Transitions get a colour cross-fade; reduced motion is instant.
+ * A still copy of what is on screen, in the given (old) theme. The layer is
+ * its own scroll box scrolled to the page's position, so sticky headers stick
+ * exactly as on the page; inner scroll positions, typed form values and canvas
+ * drawings are carried over. SVG ids are renamed so the copy's gradients, masks
+ * and filters resolve to the copy (old theme), not to the live page (new theme).
+ * Returns the layer plus a function to run once it is in the document.
+ */
+function snapshotLayer(theme: Theme): { layer: HTMLDivElement; afterMount: () => void } {
+  const layer = document.createElement('div');
+  layer.className = `theme-wipe theme-scope-${theme}${theme === 'dark' ? ' dark' : ''}`;
+  layer.setAttribute('aria-hidden', 'true');
+
+  const page = document.createElement('div');
+  page.className = document.body.className;
+  page.style.cssText = `position:relative;width:${document.documentElement.clientWidth}px;min-height:100%;`;
+
+  const scrolled: [Element, number, number][] = [];
+  for (const child of Array.from(document.body.children)) {
+    if (child.tagName === 'SCRIPT' || child.classList.contains('theme-wipe')) continue;
+    const copy = child.cloneNode(true) as Element;
+    const originals = [child, ...Array.from(child.querySelectorAll('*'))];
+    const copies = [copy, ...Array.from(copy.querySelectorAll('*'))];
+    originals.forEach((orig, i) => {
+      const twin = copies[i];
+      if (!twin) return;
+      if (orig.scrollTop || orig.scrollLeft) scrolled.push([twin, orig.scrollTop, orig.scrollLeft]);
+      if (orig instanceof HTMLInputElement || orig instanceof HTMLTextAreaElement || orig instanceof HTMLSelectElement) {
+        (twin as typeof orig).value = orig.value;
+        if (orig instanceof HTMLInputElement) (twin as HTMLInputElement).checked = orig.checked;
+      } else if (orig instanceof HTMLCanvasElement && orig.width && orig.height) {
+        try {
+          (twin as HTMLCanvasElement).getContext('2d')?.drawImage(orig, 0, 0);
+        } catch {
+          /* tainted or WebGL canvas: the copy shows it blank for a moment */
+        }
+      }
+    });
+    page.appendChild(copy);
+  }
+
+  const renamed = new Map<string, string>();
+  page.querySelectorAll('svg [id]').forEach((el) => {
+    const next = `${el.id}--wipe`;
+    renamed.set(el.id, next);
+    el.id = next;
+  });
+  if (renamed.size) {
+    const ref = /#([^\s)"']+)/g;
+    page.querySelectorAll('svg, svg *').forEach((el) => {
+      for (const name of ID_REF_ATTRS) {
+        const value = el.getAttribute(name);
+        if (value?.includes('#')) {
+          el.setAttribute(name, value.replace(ref, (m, id: string) => (renamed.has(id) ? `#${renamed.get(id)}` : m)));
+        }
+      }
+    });
+  }
+
+  layer.appendChild(page);
+  const afterMount = () => {
+    layer.scrollTop = window.scrollY;
+    layer.scrollLeft = window.scrollX;
+    for (const [el, top, left] of scrolled) {
+      el.scrollTop = top;
+      el.scrollLeft = left;
+    }
+  };
+  return { layer, afterMount };
+}
+
+function animate(ms: number, frame: (t: number) => void): Promise<void> {
+  return new Promise((resolve) => {
+    const start = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, Math.max(0, (now - start) / ms));
+      frame(t);
+      if (t < 1) requestAnimationFrame(step);
+      else resolve();
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+let running: HTMLDivElement | null = null;
+
+/**
+ * Animated theme switch, anchored on the button:
+ *  - to light: the light bursts out of the button and pushes the dark away;
+ *  - to dark: the light is sucked back into the button.
+ * The old look is a still copy of the screen laid over the live page (which
+ * switches at once); a circle opening or closing through that copy does the
+ * effect. Everything on screen is real page content the whole time, so text
+ * never disappears, and it behaves the same in every browser. Instant with
+ * reduced motion.
  */
 export function ThemeToggle({ className = '' }: { className?: string }) {
   const [theme, setTheme] = useState<Theme>('dark');
@@ -48,25 +137,16 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
   useEffect(() => setTheme(currentTheme()), []);
 
   const toggle = (event: React.MouseEvent<HTMLButtonElement>) => {
-    const next: Theme = currentTheme() === 'dark' ? 'light' : 'dark';
-    const root = document.documentElement;
-    const doc = document as ViewTransitionDocument;
-    const update = () => {
-      applyTheme(next);
-      setTheme(next);
-    };
+    const from = currentTheme();
+    const next: Theme = from === 'dark' ? 'light' : 'dark';
+
+    // A second click mid-animation: finish the first one immediately.
+    running?.remove();
+    running = null;
 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      update();
-      return;
-    }
-
-    if (!doc.startViewTransition) {
-      window.clearTimeout(fadeTimer);
-      root.classList.add('theme-fade');
-      void root.offsetWidth; // flush so the fade is in place before colours change
-      update();
-      fadeTimer = window.setTimeout(() => root.classList.remove('theme-fade'), FADE_MS + 50);
+      applyTheme(next);
+      setTheme(next);
       return;
     }
 
@@ -74,39 +154,36 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
     const x = rect.left + rect.width / 2;
     const y = rect.top + rect.height / 2;
     const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
-    const toDark = next === 'dark';
 
-    // CSS reads these: which snapshot sits on top, and where the circle is centred,
-    // so the very first frame is already right (no full-page flash before JS runs).
-    root.dataset.themeTransition = toDark ? 'to-dark' : 'to-light';
-    root.style.setProperty('--vt-x', `${x}px`);
-    root.style.setProperty('--vt-y', `${y}px`);
-    root.style.setProperty('--vt-r', `${radius}px`);
+    // Cover the screen with the old look BEFORE switching, so not a single frame flips.
+    const { layer, afterMount } = snapshotLayer(from);
+    const toLight = next === 'light';
+    const at = `at ${x}px ${y}px`;
+    const setShape = (r: number) => {
+      if (toLight) {
+        // A hole in the old (dark) copy grows out of the button, revealing the light page.
+        const mask = `radial-gradient(circle ${at}, transparent ${r}px, #000 ${r + 0.5}px)`;
+        layer.style.maskImage = mask;
+        layer.style.setProperty('-webkit-mask-image', mask);
+      } else {
+        // The old (light) copy shrinks into the button, revealing the dark page.
+        layer.style.clipPath = `circle(${r}px ${at})`;
+      }
+    };
+    setShape(toLight ? 0 : radius);
+    document.body.appendChild(layer);
+    afterMount();
+    running = layer;
 
-    const full = `circle(${radius}px at ${x}px ${y}px)`;
-    const point = `circle(0px at ${x}px ${y}px)`;
-    const transition = doc.startViewTransition(update);
-    transition.ready
-      .then(() => {
-        root.animate(
-          { clipPath: toDark ? [full, point] : [point, full] },
-          {
-            duration: toDark ? 650 : 600,
-            // Suck: starts slow, accelerates into the button. Push: bursts out, eases to the edges.
-            easing: toDark ? 'cubic-bezier(0.55, 0, 0.75, 0.3)' : 'cubic-bezier(0.25, 0.7, 0.3, 1)',
-            fill: 'forwards',
-            pseudoElement: toDark ? '::view-transition-old(root)' : '::view-transition-new(root)',
-          },
-        );
-      })
-      .catch(() => {
-        /* transition skipped (e.g. tab hidden): the theme is still applied */
-      });
-    transition.finished.finally(() => {
-      delete root.dataset.themeTransition;
-      root.style.removeProperty('--vt-x');
-      root.style.removeProperty('--vt-y');
-      root.style.removeProperty('--vt-r');
+    applyTheme(next);
+    setTheme(next);
+
+    const done = toLight
+      ? animate(PUSH_MS, (t) => setShape(easeOut(t) * radius))
+      : animate(SUCK_MS, (t) => setShape((1 - easeIn(t)) * radius));
+    done.then(() => {
+      layer.remove();
+      if (running === layer) running = null;
     });
   };
 

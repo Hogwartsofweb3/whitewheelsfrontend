@@ -9,7 +9,8 @@
  * The theme class is set on <html> before paint by the script in layout.tsx.
  */
 :root,
-html.dark {
+html.dark,
+.theme-scope-dark {
   color-scheme: dark;
   --bg: 10 10 10;
   --surface: 17 17 17;
@@ -17,6 +18,7 @@ html.dark {
   --border: 30 30 30;
   --fg: 255 255 255;          /* text-white */
   --gold: 255 170 0;          /* #FFAA00 */
+  --gold-text: 255 170 0;     /* gold text is the plain brand gold in dark mode */
   --gray-300: 209 213 219;
   --gray-400: 156 163 175;
   --gray-500: 107 114 128;
@@ -48,7 +50,8 @@ html.dark {
   --chat-wall: 13 13 13;
 }
 
-html.light {
+html.light,
+.theme-scope-light {
   color-scheme: light;
   --bg: 247 246 242;          /* warm off-white page */
   --surface: 255 255 255;
@@ -87,46 +90,46 @@ html.light {
   --chat-wall: 241 238 230;
 }
 
-/* Light mode: only gold text gets the deeper shade; bg-gold buttons stay bright. */
-html.light .text-gold,
-html.light .hover\:text-gold:hover,
-html.light .group:hover .group-hover\:text-gold { color: rgb(var(--gold-text)); }
-html.light .text-gold\/80 { color: rgb(var(--gold-text) / 0.8); }
-html.light .text-gold\/40 { color: rgb(var(--gold-text) / 0.4); }
-
-/* Fallback when View Transitions are unavailable: a colour cross-fade of the live page. */
-html.theme-fade,
-html.theme-fade *,
-html.theme-fade *::before,
-html.theme-fade *::after {
-  transition-property: background-color, border-color, color, fill, stroke, stop-color,
-    outline-color, text-decoration-color, box-shadow !important;
-  transition-duration: 450ms !important;
-  transition-timing-function: ease !important;
-  transition-delay: 0s !important;
-}
+/*
+ * Gold TEXT uses --gold-text: the brand gold in dark mode, a deeper shade in light
+ * mode for contrast (bg-gold buttons stay bright). Keyed off the variable, not
+ * html.light, so it also follows a .theme-scope-* wrapper (the theme-switch layer).
+ */
+.text-gold,
+.hover\:text-gold:hover,
+.group:hover .group-hover\:text-gold { color: rgb(var(--gold-text)); }
+.text-gold\/80 { color: rgb(var(--gold-text) / 0.8); }
+.text-gold\/40 { color: rgb(var(--gold-text) / 0.4); }
 
 /*
- * Theme switch (View Transitions): the circle is driven from JS; the default
- * cross-fade is disabled so both pages stay fully opaque (text never fades).
+ * Theme switch (ThemeToggle.tsx). A copy of what is on screen, styled in the OLD
+ * theme, sits in this fixed layer over the live page (already in the NEW theme);
+ * a circle animated through the layer does the push / suck. Both layers are
+ * ordinary page content, so text is always drawn, in every browser.
  */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
+.theme-wipe {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  overflow: hidden; /* a scroll box (scrolled from JS), so sticky elements stick */
+  overscroll-behavior: none;
+  pointer-events: none;
+  background: rgb(var(--bg));
+  color: rgb(var(--fg));
+  font-family: var(--font-inter), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
-/* Push: the new (light) page sits on top and starts as a dot on the button. */
-html[data-theme-transition='to-light']::view-transition-new(root) {
-  z-index: 2;
-  clip-path: circle(0px at var(--vt-x) var(--vt-y));
+.theme-scope-dark.theme-wipe { color-scheme: dark; }
+.theme-scope-light.theme-wipe { color-scheme: light; }
+/* The copy is a still frame: entrance/looping animations jump to their end state. */
+.theme-wipe *,
+.theme-wipe *::before,
+.theme-wipe *::after {
+  animation-duration: 0s !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition: none !important;
 }
-html[data-theme-transition='to-light']::view-transition-old(root) { z-index: 1; }
-/* Suck: the old (light) page sits on top, full size, and shrinks into the button. */
-html[data-theme-transition='to-dark']::view-transition-old(root) {
-  z-index: 2;
-  clip-path: circle(var(--vt-r) at var(--vt-x) var(--vt-y));
-}
-html[data-theme-transition='to-dark']::view-transition-new(root) { z-index: 1; }
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
