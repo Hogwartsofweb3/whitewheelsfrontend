@@ -22,13 +22,13 @@ import { VehicleScene } from './VehicleScene';
 
 /* ─── Copy per vehicle (keyed by backend slug) ─────────────────── */
 
-type Shape = 'sedan' | 'van' | 'coach';
+type Shape = 'sedan' | 'van' | 'highvan' | 'coach';
 
 /** `UseIcon` illustrates what the vehicle is best for. */
 const PRESENTATION: Record<string, { shape: Shape; idealFor: string; UseIcon: LucideIcon }> = {
   car: { shape: 'sedan', idealFor: 'Airport runs & executive trips', UseIcon: PlaneTakeoff },
   bus_hiace: { shape: 'van', idealFor: 'Family, church & office groups', UseIcon: UsersRound },
-  bus_hiace_18: { shape: 'van', idealFor: 'Larger groups, tours & staff buses', UseIcon: UsersRound },
+  bus_hiace_18: { shape: 'highvan', idealFor: 'Larger groups, tours & staff buses', UseIcon: UsersRound },
   bus_coaster: { shape: 'coach', idealFor: 'Weddings, tours & big events', UseIcon: PartyPopper },
 };
 
@@ -41,7 +41,7 @@ const FALLBACK_FLEET: VehicleTypeSummary[] = [
 ];
 
 const shapeFor = (v: VehicleTypeSummary): Shape =>
-  PRESENTATION[v.slug]?.shape ?? (v.seatCapacity <= 6 ? 'sedan' : v.seatCapacity <= 18 ? 'van' : 'coach');
+  PRESENTATION[v.slug]?.shape ?? (v.seatCapacity <= 6 ? 'sedan' : v.seatCapacity <= 14 ? 'van' : v.seatCapacity <= 18 ? 'highvan' : 'coach');
 
 /* ─── Seat diagram: one dot per seat ───────────────────────────── */
 
@@ -79,7 +79,7 @@ function VehicleCard({ vehicle, index }: { vehicle: VehicleTypeSummary; index: n
       className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-surface transition-colors hover:border-gold/40"
     >
       {photo && cloud ? (
-        <div className="relative h-32 overflow-hidden">
+        <div className="relative h-44 overflow-hidden">
           {/* eslint-disable-next-line @next/next/no-img-element -- Cloudinary serves optimised images */}
           <img
             src={cloudinaryUrl(cloud, photo.public_id, 'f_auto,q_auto,w_560,h_224,c_fill,g_auto')}
@@ -89,7 +89,7 @@ function VehicleCard({ vehicle, index }: { vehicle: VehicleTypeSummary; index: n
           />
         </div>
       ) : (
-        <div className="relative h-32 overflow-hidden">
+        <div className="relative h-44 overflow-hidden">
           <VehicleScene kind={shape} />
         </div>
       )}
@@ -138,9 +138,9 @@ function CourierCard() {
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
       transition={{ duration: 0.45, delay: 0.25 }}
-      className="group mt-5 grid overflow-hidden rounded-2xl border border-border bg-surface transition-colors hover:border-gold/40 md:grid-cols-[220px_minmax(0,1fr)_auto]"
+      className="group mt-5 grid overflow-hidden rounded-2xl border border-border bg-surface transition-colors hover:border-gold/40 md:grid-cols-[260px_minmax(0,1fr)_auto]"
     >
-      <div className="relative h-32 overflow-hidden md:h-full md:min-h-[8rem]">
+      <div className="relative h-40 overflow-hidden md:h-full md:min-h-[10rem]">
         <VehicleScene kind="courier" />
       </div>
       <div className="p-5">
@@ -177,6 +177,9 @@ export function FleetShowcase() {
     retry: false,
   });
   const fleet = data?.length ? data : FALLBACK_FLEET;
+  // Three across only when the row fills; otherwise two across (4 → 2×2), so
+  // no card is left stranded on its own row.
+  const desktopCols = fleet.length % 3 === 0 ? 'lg:grid-cols-3' : 'lg:grid-cols-2';
 
   return (
     <section id="fleet" className="bg-surface-dark px-6 py-20">
@@ -195,7 +198,7 @@ export function FleetShowcase() {
           </p>
         </motion.div>
 
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className={`grid grid-cols-1 gap-5 sm:grid-cols-2 ${desktopCols}`}>
           {fleet.map((vehicle, i) => (
             <VehicleCard key={vehicle.id} vehicle={vehicle} index={i} />
           ))}
