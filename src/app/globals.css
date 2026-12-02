@@ -94,28 +94,38 @@ html.light .group:hover .group-hover\:text-gold { color: rgb(var(--gold-text)); 
 html.light .text-gold\/80 { color: rgb(var(--gold-text) / 0.8); }
 html.light .text-gold\/40 { color: rgb(var(--gold-text) / 0.4); }
 
-/* Fallback fade when View Transitions are unavailable (added briefly by ThemeToggle). */
+/* Fallback when View Transitions are unavailable: a colour cross-fade of the live page. */
+html.theme-fade,
 html.theme-fade *,
 html.theme-fade *::before,
 html.theme-fade *::after {
-  transition: background-color 350ms ease, color 350ms ease, border-color 350ms ease, fill 350ms ease !important;
+  transition-property: background-color, border-color, color, fill, stroke, stop-color,
+    outline-color, text-decoration-color, box-shadow !important;
+  transition-duration: 450ms !important;
+  transition-timing-function: ease !important;
+  transition-delay: 0s !important;
 }
 
-/* The circular reveal is driven from JS; disable the default cross-fade. */
+/*
+ * Theme switch (View Transitions): the circle is driven from JS; the default
+ * cross-fade is disabled so both pages stay fully opaque (text never fades).
+ */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
 }
-/* To light: the new (light) page grows over the dark one. */
+/* Push: the new (light) page sits on top and starts as a dot on the button. */
 html[data-theme-transition='to-light']::view-transition-new(root) {
   z-index: 2;
-  /* start as a dot on the button, so the light page never flashes in full first */
-  clip-path: circle(0px at var(--vt-x, 50%) var(--vt-y, 0px));
+  clip-path: circle(0px at var(--vt-x) var(--vt-y));
 }
 html[data-theme-transition='to-light']::view-transition-old(root) { z-index: 1; }
-/* To dark: the old (light) page stays on top and is absorbed into the button. */
-html[data-theme-transition='to-dark']::view-transition-old(root) { z-index: 2; }
+/* Suck: the old (light) page sits on top, full size, and shrinks into the button. */
+html[data-theme-transition='to-dark']::view-transition-old(root) {
+  z-index: 2;
+  clip-path: circle(var(--vt-r) at var(--vt-x) var(--vt-y));
+}
 html[data-theme-transition='to-dark']::view-transition-new(root) { z-index: 1; }
 
 * { box-sizing: border-box; }

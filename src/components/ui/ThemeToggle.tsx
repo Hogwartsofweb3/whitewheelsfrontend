@@ -27,17 +27,20 @@ function applyTheme(theme: Theme) {
   }
 }
 
-type ViewTransitionDocument = Document & {
-  startViewTransition?: (update: () => void) => { ready: Promise<void>; finished: Promise<void> };
-};
+/** Fallback colour cross-fade length; keep in step with `html.theme-fade` in globals.css. */
+const FADE_MS = 450;
+let fadeTimer: number | undefined;
+
+type ViewTransition = { ready: Promise<void>; finished: Promise<void> };
+type ViewTransitionDocument = Document & { startViewTransition?: (update: () => void) => ViewTransition };
 
 /**
- * Animated theme switch (View Transitions API), both anchored on the button:
+ * Animated theme switch (View Transitions API), anchored on the button:
  *  - to light: the light bursts out of the button and pushes the dark away
- *    (the new, light page is revealed by a growing circle);
- *  - to dark: the light is absorbed back into the button
- *    (the old, light page shrinks to nothing over the new, dark page).
- * Falls back to a short colour fade, or an instant switch with reduced motion.
+ *    (the new, light page grows over the old one as a circle);
+ *  - to dark: the light is sucked back into the button
+ *    (the old, light page shrinks to a dot over the new, dark page).
+ * Browsers without View Transitions get a colour cross-fade; reduced motion is instant.
  */
 export function ThemeToggle({ className = '' }: { className?: string }) {
   const [theme, setTheme] = useState<Theme>('dark');
@@ -46,23 +49,24 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
 
   const toggle = (event: React.MouseEvent<HTMLButtonElement>) => {
     const next: Theme = currentTheme() === 'dark' ? 'light' : 'dark';
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const root = document.documentElement;
     const doc = document as ViewTransitionDocument;
     const update = () => {
       applyTheme(next);
       setTheme(next);
     };
 
-    if (reduceMotion) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       update();
       return;
     }
 
     if (!doc.startViewTransition) {
-      const root = document.documentElement;
+      window.clearTimeout(fadeTimer);
       root.classList.add('theme-fade');
+      void root.offsetWidth; // flush so the fade is in place before colours change
       update();
-      window.setTimeout(() => root.classList.remove('theme-fade'), 400);
+      fadeTimer = window.setTimeout(() => root.classList.remove('theme-fade'), FADE_MS + 50);
       return;
     }
 
@@ -70,36 +74,39 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
     const x = rect.left + rect.width / 2;
     const y = rect.top + rect.height / 2;
     const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
-
-    const root = document.documentElement;
     const toDark = next === 'dark';
-    // CSS uses this to stack the OLD (light) snapshot on top while it is absorbed.
+
+    // CSS reads these: which snapshot sits on top, and where the circle is centred,
+    // so the very first frame is already right (no full-page flash before JS runs).
     root.dataset.themeTransition = toDark ? 'to-dark' : 'to-light';
-    // The button's centre, so CSS can start the light page as a dot from the very
-    // first frame. Without it the full light page flashes before the JS animation
-    // starts (the "blank" screen when switching to light).
     root.style.setProperty('--vt-x', `${x}px`);
     root.style.setProperty('--vt-y', `${y}px`);
+    root.style.setProperty('--vt-r', `${radius}px`);
+
     const full = `circle(${radius}px at ${x}px ${y}px)`;
     const point = `circle(0px at ${x}px ${y}px)`;
-
     const transition = doc.startViewTransition(update);
-    transition.ready.then(() => {
-      root.animate(
-        { clipPath: toDark ? [full, point] : [point, full] },
-        {
-          duration: toDark ? 650 : 600,
-          // Absorb: starts fast and eases into the button. Push: eases out to the edges.
-          easing: toDark ? 'cubic-bezier(0.55, 0, 0.75, 0.3)' : 'cubic-bezier(0.25, 0.7, 0.3, 1)',
-          fill: 'forwards',
-          pseudoElement: toDark ? '::view-transition-old(root)' : '::view-transition-new(root)',
-        },
-      );
-    });
+    transition.ready
+      .then(() => {
+        root.animate(
+          { clipPath: toDark ? [full, point] : [point, full] },
+          {
+            duration: toDark ? 650 : 600,
+            // Suck: starts slow, accelerates into the button. Push: bursts out, eases to the edges.
+            easing: toDark ? 'cubic-bezier(0.55, 0, 0.75, 0.3)' : 'cubic-bezier(0.25, 0.7, 0.3, 1)',
+            fill: 'forwards',
+            pseudoElement: toDark ? '::view-transition-old(root)' : '::view-transition-new(root)',
+          },
+        );
+      })
+      .catch(() => {
+        /* transition skipped (e.g. tab hidden): the theme is still applied */
+      });
     transition.finished.finally(() => {
       delete root.dataset.themeTransition;
       root.style.removeProperty('--vt-x');
       root.style.removeProperty('--vt-y');
+      root.style.removeProperty('--vt-r');
     });
   };
 
