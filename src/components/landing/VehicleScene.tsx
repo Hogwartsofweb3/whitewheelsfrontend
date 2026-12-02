@@ -3,15 +3,15 @@
 import { useId } from 'react';
 
 /**
- * Cinematic, front-on vehicle scenes for the fleet cards: a white vehicle
- * rolling toward the viewer down a wet street, headlights on, rim light on the
- * pillars, fog drifting across the road.
+ * Cinematic side-view vehicle scenes for the fleet cards, styled after a
+ * night-street concept render: smooth pearl-white bodies, one continuous band
+ * of black glass edged with light, headlights throwing a beam ahead, and the
+ * vehicle mirrored in a wet road under drifting fog.
  *
  * Scene colours come from CSS variables (`--scene-*` in globals.css): a foggy
- * night with a moon, stars and lit street lamps in dark mode; a misty morning
- * with a pale sun in light mode. Hover motion (the vehicle edging closer,
- * headlights flaring, fog drifting) is pure CSS keyed off the card's `group`
- * class; see globals.css.
+ * night with a moon, stars and a lit street lamp in dark mode; a misty morning
+ * with a pale sun in light mode. Hover motion (spinning wheels, streaming road,
+ * headlights flaring) is pure CSS keyed off the card's `group` class.
  */
 
 export type SceneKind = 'sedan' | 'van' | 'highvan' | 'coach' | 'courier';
@@ -20,10 +20,11 @@ const v = (name: string, alpha?: string) => `rgb(var(--scene-${name})${alpha ? `
 
 const W = 400;
 const H = 170;
-const HORIZON = 112;
-const GROUND = 150; // tyres touch the road here
+const HORIZON = 118;
+const GROUND = 142; // tyres touch the road here
 const GOLD = '#FFAA00';
 const LAMP = '#FFF7E3';
+const TAIL = '#FF3B30';
 
 /* ─── Shared parts ─────────────────────────────────────────────── */
 
@@ -36,7 +37,7 @@ function Chevrons({ x, y, scale = 1, color = GOLD }: { x: number; y: number; sca
   );
 }
 
-/** Tinted glass with a faint sheen across the top. */
+/** One continuous band of tinted glass with a faint sheen across the top. */
 function Glass({ id, d }: { id: string; d: string }) {
   return (
     <g>
@@ -46,42 +47,45 @@ function Glass({ id, d }: { id: string; d: string }) {
   );
 }
 
-/** The glowing white edge light running up the pillars, as in the reference. */
-function RimLight({ id, d }: { id: string; d: string }) {
+/** The thin glowing white edge light from the reference. */
+function RimLight({ id, d, width = 1.3 }: { id: string; d: string; width?: number }) {
+  return <path d={d} fill="none" stroke="#FFFFFF" strokeWidth={width} strokeLinecap="round" filter={`url(#${id}-glow)`} />;
+}
+
+function Lamp({ id, d, color = LAMP }: { id: string; d: string; color?: string }) {
+  return <path d={d} fill={color} filter={`url(#${id}-glow)`} className="scene-lamp" />;
+}
+
+/** Aero wheel: dark tyre, smoked rim, five spokes and a gold hub (spokes show the spin). */
+function Wheel({ cx, r = 14 }: { cx: number; r?: number }) {
+  const cy = GROUND - r;
+  const spokes = Array.from({ length: 5 }, (_, i) => {
+    const a = (i * 72 * Math.PI) / 180;
+    return `M${cx} ${cy} L${(cx + Math.cos(a) * r * 0.6).toFixed(2)} ${(cy + Math.sin(a) * r * 0.6).toFixed(2)}`;
+  }).join(' ');
+  return (
+    <g>
+      <circle cx={cx} cy={cy} r={r + 2.5} fill="#07080A" />
+      <g className="scene-wheel">
+        <circle cx={cx} cy={cy} r={r} fill="#141518" />
+        <circle cx={cx} cy={cy} r={r * 0.66} fill="#2B2E33" />
+        <path d={spokes} stroke="#8D939B" strokeWidth="1.6" strokeLinecap="round" />
+        <circle cx={cx} cy={cy} r={r * 0.66} fill="none" stroke="#FFFFFF" strokeOpacity="0.25" strokeWidth="0.8" />
+        <circle cx={cx} cy={cy} r="1.9" fill={GOLD} />
+      </g>
+    </g>
+  );
+}
+
+/** Headlight beam thrown forward along the road. */
+function Beam({ id, x, y }: { id: string; x: number; y: number }) {
   return (
     <path
-      d={d}
-      fill="none"
-      stroke="#FFFFFF"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      filter={`url(#${id}-glow)`}
-      className="scene-rim"
+      d={`M${x} ${y - 1.5} L${W + 10} ${y - 16} L${W + 10} ${GROUND + 4} Z`}
+      fill={`url(#${id}-beam)`}
+      className="scene-beam"
+      style={{ opacity: 'var(--scene-beam-a)' }}
     />
-  );
-}
-
-function Lamp({ id, d }: { id: string; d: string }) {
-  return <path d={d} fill={LAMP} filter={`url(#${id}-glow)`} className="scene-lamp" />;
-}
-
-function LampDots({ id, xs, y, r = 2.4 }: { id: string; xs: number[]; y: number; r?: number }) {
-  return (
-    <g fill={LAMP} filter={`url(#${id}-glow)`} className="scene-lamp">
-      {xs.map((x) => (
-        <circle key={x} cx={x} cy={y} r={r} />
-      ))}
-    </g>
-  );
-}
-
-function Tyres({ xs, w, top }: { xs: [number, number]; w: number; top: number }) {
-  return (
-    <g fill="#08090B">
-      {xs.map((x) => (
-        <rect key={x} x={x} y={top} width={w} height={GROUND - top} rx="3.5" />
-      ))}
-    </g>
   );
 }
 
@@ -96,7 +100,7 @@ function Backdrop({ id }: { id: string }) {
       <g fill="#FFFFFF" style={{ opacity: 'var(--scene-night-a)' }}>
         {[
           [40, 14, 0.8], [92, 28, 0.6], [150, 10, 0.7], [214, 22, 0.5], [262, 12, 0.8],
-          [292, 40, 0.5], [372, 18, 0.6], [128, 40, 0.4], [238, 44, 0.4],
+          [292, 40, 0.5], [372, 52, 0.6], [128, 40, 0.4], [238, 44, 0.4],
         ].map(([cx, cy, r]) => (
           <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={r} opacity="0.7" />
         ))}
@@ -104,249 +108,198 @@ function Backdrop({ id }: { id: string }) {
 
       {/* moon in dark mode, a pale sun in light mode */}
       <g style={{ opacity: 'var(--scene-moon-a)' }}>
-        <circle cx="334" cy="30" r="24" fill="#F4F1E8" opacity="0.07" />
-        <circle cx="334" cy="30" r="11" fill="#F4F1E8" mask={`url(#${id}-crescent)`} />
+        <circle cx="334" cy="28" r="24" fill="#F4F1E8" opacity="0.07" />
+        <circle cx="334" cy="28" r="11" fill="#F4F1E8" mask={`url(#${id}-crescent)`} />
       </g>
       <g style={{ opacity: 'var(--scene-sun-a)' }}>
-        <circle cx="334" cy="30" r="26" fill={GOLD} opacity="0.12" />
-        <circle cx="334" cy="30" r="13" fill="#FFD37A" />
+        <circle cx="334" cy="28" r="26" fill={GOLD} opacity="0.12" />
+        <circle cx="334" cy="28" r="13" fill="#FFD37A" />
       </g>
 
-      {/* far skyline on the horizon */}
-      <g fill={v('city-far')}>
-        <rect x="118" y="84" width="16" height="28" />
-        <rect x="136" y="92" width="12" height="20" />
-        <rect x="150" y="78" width="10" height="34" />
-        <rect x="236" y="88" width="14" height="24" />
-        <rect x="252" y="80" width="10" height="32" />
-        <rect x="264" y="94" width="18" height="18" />
+      {/* far skyline (slow parallax) */}
+      <g className="scene-city-far" fill={v('city-far')}>
+        <rect x="118" y="78" width="18" height="40" />
+        <rect x="140" y="88" width="14" height="30" />
+        <rect x="158" y="70" width="12" height="48" />
+        <rect x="226" y="84" width="16" height="34" />
+        <rect x="246" y="74" width="12" height="44" />
+        <rect x="262" y="92" width="20" height="26" />
       </g>
 
-      {/* near buildings, left */}
+      {/* near buildings (faster parallax) */}
+      <g className="scene-city">
+        <g fill={v('city')}>
+          <rect x="0" y="22" width="46" height="96" />
+          <rect x="46" y="48" width="34" height="70" />
+          <rect x="80" y="68" width="26" height="50" />
+          <rect x="318" y="72" width="18" height="46" />
+          <rect x="368" y="58" width="40" height="60" />
+        </g>
+        <g fill={v('window')} style={{ opacity: 'var(--scene-night-a)' }}>
+          <rect x="10" y="34" width="5" height="7" opacity="0.8" />
+          <rect x="28" y="52" width="5" height="7" opacity="0.5" />
+          <rect x="10" y="76" width="5" height="7" opacity="0.35" />
+          <rect x="56" y="60" width="4" height="6" opacity="0.6" />
+          <rect x="88" y="80" width="4" height="6" opacity="0.4" />
+          <rect x="378" y="70" width="4" height="6" opacity="0.5" />
+        </g>
+      </g>
+
+      {/* utility pole + street lamp */}
       <g fill={v('city')}>
-        <rect x="0" y="22" width="46" height="90" />
-        <rect x="46" y="48" width="34" height="64" />
-        <rect x="80" y="66" width="26" height="46" />
-      </g>
-      {/* lit windows (night only) */}
-      <g fill={v('window')} style={{ opacity: 'var(--scene-night-a)' }}>
-        <rect x="10" y="34" width="5" height="7" opacity="0.8" />
-        <rect x="28" y="52" width="5" height="7" opacity="0.5" />
-        <rect x="10" y="74" width="5" height="7" opacity="0.35" />
-        <rect x="56" y="60" width="4" height="6" opacity="0.6" />
-        <rect x="88" y="78" width="4" height="6" opacity="0.4" />
-      </g>
-
-      {/* utility pole + street lamp, right */}
-      <g fill={v('city')}>
-        <rect x="350" y="34" width="3" height="78" />
-        <rect x="340" y="42" width="24" height="2" />
-        <rect x="343" y="50" width="18" height="1.6" />
-        <path d="M352 58 Q352 52 340 52 L334 52 L334 55 L340 55 Q349 55 349 58 Z" />
-        <rect x="318" y="70" width="18" height="42" />
-        <rect x="368" y="60" width="32" height="52" />
+        <rect x="350" y="30" width="3" height="88" />
+        <rect x="340" y="38" width="24" height="2" />
+        <rect x="343" y="46" width="18" height="1.6" />
+        <path d="M352 54 Q352 48 340 48 L334 48 L334 51 L340 51 Q349 51 349 54 Z" />
       </g>
       <g style={{ opacity: 'var(--scene-night-a)' }}>
-        <path d="M335 56 L312 112 L360 112 Z" fill={`url(#${id}-cone)`} />
-        <circle cx="335" cy="55.5" r="2" fill={LAMP} filter={`url(#${id}-glow)`} />
+        <path d={`M335 52 L310 ${HORIZON} L362 ${HORIZON} Z`} fill={`url(#${id}-cone)`} />
+        <circle cx="335" cy="51.5" r="2" fill={LAMP} filter={`url(#${id}-glow)`} />
       </g>
 
-      {/* ground + wet road */}
-      <rect y={HORIZON} width={W} height={H - HORIZON} fill={v('ground')} />
-      <path d={`M186 ${HORIZON} L214 ${HORIZON} L430 ${H} L-30 ${H} Z`} fill={`url(#${id}-road)`} />
-      <g stroke={v('line')} strokeWidth="1" opacity="0.5">
-        <path d={`M188 ${HORIZON} L40 ${H}`} />
-        <path d={`M212 ${HORIZON} L360 ${H}`} />
-      </g>
-
-      {/* low fog over the horizon */}
+      {/* low fog on the horizon */}
       <g filter={`url(#${id}-soft)`} fill={v('fog')} style={{ opacity: 'var(--scene-fog-a)' }}>
-        <ellipse className="scene-fog" cx="120" cy="104" rx="140" ry="12" />
-        <ellipse className="scene-fog-slow" cx="300" cy="110" rx="130" ry="10" />
+        <ellipse className="scene-fog" cx="110" cy="112" rx="150" ry="11" />
+        <ellipse className="scene-fog-slow" cx="300" cy="116" rx="140" ry="9" />
       </g>
+
+      {/* kerb + wet road */}
+      <rect y={HORIZON} width={W} height="4" fill={v('ground')} />
+      <rect y={HORIZON + 4} width={W} height={H - HORIZON - 4} fill={`url(#${id}-road)`} />
+      <path d={`M0 ${HORIZON + 4} H${W}`} stroke={v('line')} strokeWidth="0.8" opacity="0.5" />
+      <path className="scene-road-dash" d={`M0 162 H${W}`} stroke={GOLD} strokeWidth="2" opacity="0.5" />
     </g>
   );
 }
 
-/** Headlight pools and wet-road reflections under the lamps. */
-function RoadLight({ id, xs }: { id: string; xs: number[] }) {
-  return (
-    <g className="scene-beam" style={{ opacity: 'var(--scene-beam-a)' }}>
-      <ellipse cx="200" cy="160" rx="110" ry="9" fill={LAMP} opacity="0.35" filter={`url(#${id}-soft)`} />
-      <g fill={LAMP} filter={`url(#${id}-streak)`}>
-        {xs.map((x) => (
-          <rect key={x} x={x - 3} y={GROUND + 2} width="6" height="22" opacity="0.55" />
-        ))}
-      </g>
-    </g>
-  );
-}
-
-/* ─── Vehicles (front-on, centred on x=200) ──────────────────────── */
+/* ─── Vehicles (front faces right; wheels sit on GROUND) ─────────── */
 
 function Sedan({ id }: { id: string }) {
-  const body = `url(#${id}-body)`;
   return (
     <g>
-      <Tyres xs={[146, 238]} w={16} top={128} />
-      {/* side mirrors */}
-      <path d="M144 104 L133 101 Q130 101 130 104 L130 109 L144 110 Z" fill="#E4E4E4" />
-      <path d="M256 104 L267 101 Q270 101 270 104 L270 109 L256 110 Z" fill="#E4E4E4" />
-      {/* cabin */}
-      <path d="M156 108 L169 80 Q171 75 177 75 L223 75 Q229 75 231 80 L244 108 Z" fill={body} />
-      <Glass id={id} d="M163 106 L173 83 Q174.5 80 178 80 L222 80 Q225.5 80 227 83 L237 106 Z" />
-      <RimLight id={id} d="M163.5 105 L173.5 83" />
-      <RimLight id={id} d="M236.5 105 L226.5 83" />
-      {/* lower body */}
-      <path d="M142 138 L142 117 Q142 108 151 106 L249 106 Q258 108 258 117 L258 138 Q258 142 254 142 L146 142 Q142 142 142 138 Z" fill={body} />
-      <path d="M150 108 H250" stroke="#FFFFFF" strokeOpacity="0.9" strokeWidth="1" />
-      <path d="M146 112 L176 114.5 L173.5 124 L150 123 Q146 122 146 118 Z" fill="#15171A" />
-      <path d="M254 112 L224 114.5 L226.5 124 L250 123 Q254 122 254 118 Z" fill="#15171A" />
-      <Lamp id={id} d="M148 114 L174 116 L172 122 L151 121 Q148 120 148 117 Z" />
-      <Lamp id={id} d="M252 114 L226 116 L228 122 L249 121 Q252 120 252 117 Z" />
-      <rect x="180" y="117" width="40" height="11" rx="3" fill="#15171A" />
-      <Chevrons x={195.6} y={118.2} scale={0.55} />
-      <rect x="142" y="130" width="116" height="2" fill={GOLD} />
-      <rect x="186" y="133" width="28" height="6" rx="1" fill="#F7F7F7" stroke="#BDBDBD" strokeWidth="0.6" />
-      <circle cx="156" cy="135" r="2" fill="#FFD37A" className="scene-lamp" />
-      <circle cx="244" cy="135" r="2" fill="#FFD37A" className="scene-lamp" />
+      <path
+        d="M104 130 Q100 130 100 124 L101 112 Q102 104 111 102 L142 98 Q164 80 198 78 L214 78 Q240 79 262 97 L291 103 Q303 106 303 118 L303 125 Q303 131 296 131 Z"
+        fill={`url(#${id}-body)`}
+      />
+      <Glass id={id} d="M148 98 Q168 84 198 83 L214 83 Q236 84 254 98 Z" />
+      <RimLight id={id} d="M150 99.5 H254" />
+      <RimLight id={id} d="M150 97 Q168 84.5 198 83.5 L214 83.5 Q236 84.5 252 96" width={0.9} />
+      {/* door seams + handles */}
+      <path d="M200 101 V127 M152 102 V126" stroke="#000000" strokeOpacity="0.12" strokeWidth="1" />
+      <rect x="186" y="106" width="8" height="1.8" rx="0.9" fill="#9AA0A8" />
+      <rect x="238" y="106" width="8" height="1.8" rx="0.9" fill="#9AA0A8" />
+      <rect x="102" y="118" width="200" height="1.8" fill={GOLD} />
+      <Chevrons x={208} y={109} scale={0.45} />
+      <Lamp id={id} d="M289 106 L302 108.5 L302 111.5 L288 110 Z" />
+      <Lamp id={id} d="M100.5 107 L111 106 L111 109.5 L100.5 110.5 Z" color={TAIL} />
+      <Wheel cx={142} />
+      <Wheel cx={264} />
     </g>
   );
 }
 
 function Van({ id, highRoof = false }: { id: string; highRoof?: boolean }) {
-  const body = `url(#${id}-body)`;
-  const top = highRoof ? 40 : 56;
+  const top = highRoof ? 40 : 54;
+  const rear = highRoof ? 82 : 90;
   return (
     <g>
-      <Tyres xs={[146, 236]} w={18} top={130} />
-      {/* mirror stalks */}
-      <path d="M141 76 Q130 76 128 84" stroke="#1C1E21" strokeWidth="2" fill="none" />
-      <path d="M259 76 Q270 76 272 84" stroke="#1C1E21" strokeWidth="2" fill="none" />
-      <rect x="122" y="83" width="8" height="15" rx="2.5" fill="#1C1E21" stroke="#FFFFFF" strokeOpacity="0.3" strokeWidth="0.8" />
-      <rect x="270" y="83" width="8" height="15" rx="2.5" fill="#1C1E21" stroke="#FFFFFF" strokeOpacity="0.3" strokeWidth="0.8" />
-      {/* body */}
       <path
-        d={`M140 140 L140 ${top + 16} Q140 ${top} 156 ${top} L244 ${top} Q260 ${top} 260 ${top + 16} L260 140 Q260 144 256 144 L144 144 Q140 144 140 140 Z`}
-        fill={body}
+        d={`M${rear + 6} 130 Q${rear} 130 ${rear} 122 L${rear} ${top + 12} Q${rear} ${top} ${rear + 12} ${top} L264 ${top} Q276 ${top} 282 ${top + 10} L300 92 Q312 96 312 110 L312 123 Q312 130 304 130 Z`}
+        fill={`url(#${id}-body)`}
       />
       {highRoof && (
-        <>
-          {/* high-roof cap with amber clearance lights */}
-          <path d="M150 58 H250" stroke="#000000" strokeOpacity="0.12" strokeWidth="1" />
-          <rect x="160" y="44" width="7" height="2.6" rx="1.2" fill={GOLD} className="scene-lamp" />
-          <rect x="196.5" y="44" width="7" height="2.6" rx="1.2" fill={GOLD} className="scene-lamp" />
-          <rect x="233" y="44" width="7" height="2.6" rx="1.2" fill={GOLD} className="scene-lamp" />
-        </>
+        <g fill={GOLD} className="scene-lamp">
+          {[110, 160, 210, 252].map((x) => (
+            <rect key={x} x={x} y={top + 3} width="7" height="2.4" rx="1.2" />
+          ))}
+        </g>
       )}
-      <Glass id={id} d="M148 98 L152 68 Q153 62 160 62 L240 62 Q247 62 248 68 L252 98 Z" />
-      <RimLight id={id} d="M148.6 96 L152.4 68" />
-      <RimLight id={id} d="M251.4 96 L247.6 68" />
-      <path d="M168 96 L196 90" stroke="#0A0A0A" strokeWidth="1.4" strokeLinecap="round" />
-      <path d="M140 101 H260" stroke="#000000" strokeOpacity="0.1" strokeWidth="1" />
-      {/* headlights: dark pod, three bright dots like the reference */}
-      <rect x="145" y="105" width="28" height="10" rx="4" fill="#15171A" />
-      <rect x="227" y="105" width="28" height="10" rx="4" fill="#15171A" />
-      <LampDots id={id} xs={[151, 159, 167]} y={110} />
-      <LampDots id={id} xs={[233, 241, 249]} y={110} />
-      <rect x="178" y="104" width="44" height="12" rx="3" fill="#15171A" />
-      <Chevrons x={194.8} y={104.8} scale={0.65} />
-      <rect x="140" y="122" width="120" height="2.2" fill={GOLD} />
-      <rect x="144" y="128" width="112" height="10" rx="3" fill="#D6D6D6" />
-      <rect x="186" y="130" width="28" height="6" rx="1" fill="#F7F7F7" stroke="#BDBDBD" strokeWidth="0.6" />
+      <Glass id={id} d={`M${rear + 6} 66 Q${rear + 6} 61 ${rear + 11} 61 L262 61 Q271 61 277 69 L292 92 L${rear + 6} 92 Z`} />
+      <RimLight id={id} d={`M${rear + 8} 93.5 H292`} />
+      <RimLight id={id} d="M263 61.5 Q271 61.5 277 69.5 L291 90" width={0.9} />
+      {/* pillars inside the glass */}
+      <path d="M150 62 V91 M206 62 V91" stroke="#000000" strokeWidth="2.5" />
+      {/* sliding-door seam + handle */}
+      <path d="M206 96 V128 M152 96 V128" stroke="#000000" strokeOpacity="0.12" strokeWidth="1" />
+      <rect x="192" y="102" width="9" height="2" rx="1" fill="#9AA0A8" />
+      <rect x={rear} y="116" width={312 - rear} height="2" fill={GOLD} />
+      <Chevrons x={rear + 18} y={100} scale={0.6} />
+      <Lamp id={id} d="M298 98 L311 102 L311 106 L297 103 Z" />
+      <Lamp id={id} d={`M${rear - 0.5} 96 L${rear + 3} 96 L${rear + 3} 110 L${rear - 0.5} 110 Z`} color={TAIL} />
+      <Wheel cx={highRoof ? 124 : 130} r={15} />
+      <Wheel cx={268} r={15} />
     </g>
   );
 }
 
 function Coach({ id }: { id: string }) {
-  const body = `url(#${id}-body)`;
   return (
     <g>
-      <Tyres xs={[132, 248]} w={20} top={130} />
-      {/* curved "rabbit-ear" mirrors reaching forward */}
-      <path d="M126 50 C110 48 108 60 110 70" stroke="#1C1E21" strokeWidth="2.4" fill="none" />
-      <path d="M274 50 C290 48 292 60 290 70" stroke="#1C1E21" strokeWidth="2.4" fill="none" />
-      <rect x="104" y="68" width="11" height="24" rx="3" fill="#1C1E21" />
-      <rect x="285" y="68" width="11" height="24" rx="3" fill="#1C1E21" />
-      <path d="M115 70 V90 M285 70 V90" stroke="#FFFFFF" strokeOpacity="0.35" strokeWidth="1" />
-      {/* body */}
-      <path d="M125 140 L125 56 Q125 36 145 36 L255 36 Q275 36 275 56 L275 140 Q275 144 271 144 L129 144 Q125 144 125 140 Z" fill={body} />
-      {/* roof marker lights */}
-      <rect x="146" y="36.5" width="7" height="2.6" rx="1.2" fill={GOLD} className="scene-lamp" />
-      <rect x="247" y="36.5" width="7" height="2.6" rx="1.2" fill={GOLD} className="scene-lamp" />
-      {/* destination sign */}
-      <rect x="152" y="40.5" width="96" height="9" rx="2" fill="#0A0B0D" />
-      <text x="200" y="47.4" textAnchor="middle" fontSize="6" fontWeight="700" letterSpacing="1.2" fill={GOLD}>
+      {/* curved mirror reaching forward */}
+      <path d="M316 52 C330 50 334 56 334 64" stroke="#1C1E21" strokeWidth="2.2" fill="none" />
+      <rect x="330" y="62" width="7" height="18" rx="2.5" fill="#1C1E21" stroke="#FFFFFF" strokeOpacity="0.3" strokeWidth="0.8" />
+      <path
+        d="M76 130 Q70 130 70 122 L70 52 Q70 40 82 40 L296 40 Q313 40 317 57 L322 100 Q324 108 324 116 L324 123 Q324 130 316 130 Z"
+        fill={`url(#${id}-body)`}
+      />
+      <rect x="150" y="40.5" width="7" height="2.4" rx="1.2" fill={GOLD} className="scene-lamp" />
+      <rect x="250" y="40.5" width="7" height="2.4" rx="1.2" fill={GOLD} className="scene-lamp" />
+      <Glass id={id} d="M76 54 Q76 49 81 49 L296 49 Q308 49 311 61 L316 96 L76 96 Z" />
+      <RimLight id={id} d="M78 97.5 H316" />
+      <RimLight id={id} d="M297 49.5 Q308 49.5 311 61.5 L315.5 94" width={0.9} />
+      <path d="M124 50 V95 M172 50 V95 M220 50 V95 M268 50 V95" stroke="#000000" strokeWidth="2.5" />
+      {/* luggage bays */}
+      <path d="M150 102 V128 M206 102 V128" stroke="#000000" strokeOpacity="0.12" strokeWidth="1" />
+      <rect x="70" y="118" width="254" height="2" fill={GOLD} />
+      <Chevrons x={92} y={102} scale={0.6} />
+      <text x="214" y="112" textAnchor="middle" fontSize="7" fontWeight="800" letterSpacing="1.6" fill="#2A2D32" fillOpacity="0.75">
         WHITE WHEELS
       </text>
-      {/* one big windshield edged with light */}
-      <Glass id={id} d="M132 100 L134 58 Q135 53 140 53 L260 53 Q265 53 266 58 L268 100 Z" />
-      <RimLight id={id} d="M132.8 98 L134.8 58" />
-      <RimLight id={id} d="M267.2 98 L265.2 58" />
-      <path d="M160 97 Q182 86 198 85" stroke="#0A0A0A" strokeWidth="1.5" fill="none" strokeLinecap="round" />
-      <path d="M202 85 Q218 86 240 97" stroke="#0A0A0A" strokeWidth="1.5" fill="none" strokeLinecap="round" />
-      {/* front panel seams */}
-      <path d="M172 104 V142 M228 104 V142" stroke="#000000" strokeOpacity="0.14" strokeWidth="1" />
-      {/* headlight clusters */}
-      <rect x="133" y="109" width="28" height="10" rx="5" fill="#15171A" />
-      <rect x="239" y="109" width="28" height="10" rx="5" fill="#15171A" />
-      <LampDots id={id} xs={[139.5, 147, 154.5]} y={114} r={2.6} />
-      <LampDots id={id} xs={[245.5, 253, 260.5]} y={114} r={2.6} />
-      <Chevrons x={192.8} y={106} scale={0.9} />
-      <rect x="125" y="124" width="150" height="2.2" fill={GOLD} />
-      <rect x="130" y="130" width="140" height="10" rx="3" fill="#D6D6D6" />
-      <rect x="185" y="132" width="30" height="6" rx="1" fill="#F7F7F7" stroke="#BDBDBD" strokeWidth="0.6" />
+      <Lamp id={id} d="M318 104 L324 104 L324 109 L319 109 Z" />
+      <Lamp id={id} d="M69.5 98 L73 98 L73 112 L69.5 112 Z" color={TAIL} />
+      <Wheel cx={114} r={15} />
+      <Wheel cx={282} r={15} />
     </g>
   );
 }
 
 function CourierVan({ id }: { id: string }) {
-  const body = `url(#${id}-body)`;
   return (
     <g>
-      {/* cargo box behind the cab */}
-      <rect x="136" y="38" width="128" height="80" rx="6" fill={`url(#${id}-box)`} />
-      <Chevrons x={190.4} y={44} scale={1.2} />
-      <rect x="136" y="64" width="128" height="2" fill={GOLD} />
-      <Tyres xs={[150, 232]} w={18} top={130} />
-      <path d="M146 84 Q136 84 134 90" stroke="#1C1E21" strokeWidth="2" fill="none" />
-      <path d="M254 84 Q264 84 266 90" stroke="#1C1E21" strokeWidth="2" fill="none" />
-      <rect x="128" y="89" width="8" height="14" rx="2.5" fill="#1C1E21" stroke="#FFFFFF" strokeOpacity="0.3" strokeWidth="0.8" />
-      <rect x="264" y="89" width="8" height="14" rx="2.5" fill="#1C1E21" stroke="#FFFFFF" strokeOpacity="0.3" strokeWidth="0.8" />
+      {/* cargo box */}
+      <path d="M90 130 Q84 130 84 124 L84 54 Q84 46 92 46 L236 46 L236 130 Z" fill={`url(#${id}-box)`} />
+      <Chevrons x={108} y={66} scale={1.3} />
+      <rect x="138" y="70" width="70" height="5" rx="2.5" fill={GOLD} />
+      <rect x="138" y="80" width="46" height="3.5" rx="1.75" fill="#AEB3BA" />
       {/* cab */}
-      <path d="M145 140 L145 84 Q145 72 157 72 L243 72 Q255 72 255 84 L255 140 Q255 144 251 144 L149 144 Q145 144 145 140 Z" fill={body} />
-      <Glass id={id} d="M152 102 L155 80 Q156 77 160 77 L240 77 Q244 77 245 80 L248 102 Z" />
-      <RimLight id={id} d="M152.6 100 L155.4 80" />
-      <RimLight id={id} d="M247.4 100 L244.6 80" />
-      <rect x="150" y="107" width="26" height="9" rx="4" fill="#15171A" />
-      <rect x="224" y="107" width="26" height="9" rx="4" fill="#15171A" />
-      <LampDots id={id} xs={[156, 163, 170]} y={111.5} r={2.2} />
-      <LampDots id={id} xs={[230, 237, 244]} y={111.5} r={2.2} />
-      <rect x="182" y="106" width="36" height="11" rx="3" fill="#15171A" />
-      <rect x="145" y="122" width="110" height="2.2" fill={GOLD} />
-      <rect x="149" y="128" width="102" height="10" rx="3" fill="#D6D6D6" />
-      <rect x="186" y="130" width="28" height="6" rx="1" fill="#F7F7F7" stroke="#BDBDBD" strokeWidth="0.6" />
+      <path d="M236 130 L236 70 Q236 62 244 62 L268 62 Q278 62 284 72 L298 94 Q310 98 310 110 L310 123 Q310 130 302 130 Z" fill={`url(#${id}-body)`} />
+      <Glass id={id} d="M242 92 L242 70 Q242 67 246 67 L267 67 Q274 67 279 74 L291 92 Z" />
+      <RimLight id={id} d="M243 93.5 H291" />
+      <RimLight id={id} d="M268 67.5 Q274 67.5 279 74.5 L290 90" width={0.9} />
+      <path d="M236 50 V130" stroke="#000000" strokeOpacity="0.15" strokeWidth="1" />
+      <rect x="84" y="116" width="226" height="2" fill={GOLD} />
+      <Lamp id={id} d="M296 99 L309 103 L309 107 L295 104 Z" />
+      <Lamp id={id} d="M83.5 96 L87 96 L87 110 L83.5 110 Z" color={TAIL} />
+      <Wheel cx={124} r={15} />
+      <Wheel cx={270} r={15} />
     </g>
   );
 }
 
 /* ─── Scene ─────────────────────────────────────────────────────── */
 
-/** Headlight x positions (for road reflections) and half-width (for the shadow). */
-const LAYOUT: Record<SceneKind, { lights: number[]; half: number }> = {
-  sedan: { lights: [160, 240], half: 62 },
-  van: { lights: [159, 241], half: 64 },
-  highvan: { lights: [159, 241], half: 64 },
-  coach: { lights: [147, 253], half: 80 },
-  courier: { lights: [163, 237], half: 62 },
+/** Where the headlight sits (for the beam) and the body's span (for the shadow). */
+const LAYOUT: Record<SceneKind, { lamp: [number, number]; span: [number, number] }> = {
+  sedan: { lamp: [302, 110], span: [100, 303] },
+  van: { lamp: [311, 104], span: [90, 312] },
+  highvan: { lamp: [311, 104], span: [82, 312] },
+  coach: { lamp: [324, 106.5], span: [70, 324] },
+  courier: { lamp: [309, 105], span: [84, 310] },
 };
-
-/** Smaller vehicles are drawn larger so each one fills its card. */
-const SCALE: Record<SceneKind, number> = { sedan: 1.4, van: 1.25, highvan: 1.2, coach: 1.15, courier: 1.2 };
 
 export function VehicleScene({ kind, className = '' }: { kind: SceneKind; className?: string }) {
   const id = useId().replace(/:/g, '');
-  const { lights, half } = LAYOUT[kind];
+  const { lamp, span } = LAYOUT[kind];
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
@@ -368,30 +321,42 @@ export function VehicleScene({ kind, className = '' }: { kind: SceneKind; classN
           <stop offset="0" stopColor={LAMP} stopOpacity="0.32" />
           <stop offset="1" stopColor={LAMP} stopOpacity="0" />
         </linearGradient>
+        <linearGradient id={`${id}-beam`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor={LAMP} stopOpacity="0.55" />
+          <stop offset="1" stopColor={LAMP} stopOpacity="0" />
+        </linearGradient>
         {/* pearl-white body: bright crown, cooler toward the road */}
         <linearGradient id={`${id}-body`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#FFFFFF" />
           <stop offset="0.6" stopColor="#E9EAEC" />
-          <stop offset="1" stopColor="#B9BCC1" />
+          <stop offset="1" stopColor="#B3B7BD" />
         </linearGradient>
         <linearGradient id={`${id}-box`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#F2F3F5" />
-          <stop offset="1" stopColor="#C4C7CC" />
+          <stop offset="0" stopColor="#F4F5F7" />
+          <stop offset="1" stopColor="#C2C6CC" />
         </linearGradient>
         <linearGradient id={`${id}-glass`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#1B1E23" />
           <stop offset="1" stopColor="#050607" />
         </linearGradient>
         <linearGradient id={`${id}-sheen`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#FFFFFF" stopOpacity="0.12" />
-          <stop offset="0.35" stopColor="#FFFFFF" stopOpacity="0" />
+          <stop offset="0" stopColor="#FFFFFF" stopOpacity="0.14" />
+          <stop offset="0.4" stopColor="#FFFFFF" stopOpacity="0" />
         </linearGradient>
+        {/* fades the wet-road reflection out below the tyres */}
+        <linearGradient id={`${id}-fade`} gradientUnits="userSpaceOnUse" x1="0" y1={GROUND} x2="0" y2={H}>
+          <stop offset="0" stopColor="#FFFFFF" stopOpacity="0.5" />
+          <stop offset="1" stopColor="#FFFFFF" stopOpacity="0" />
+        </linearGradient>
+        <mask id={`${id}-reflect`} maskUnits="userSpaceOnUse" x="0" y={GROUND} width={W} height={H - GROUND}>
+          <rect x="0" y={GROUND} width={W} height={H - GROUND} fill={`url(#${id}-fade)`} />
+        </mask>
         <mask id={`${id}-crescent`}>
           <rect width={W} height={H} fill="#FFFFFF" />
-          <circle cx="340" cy="26" r="10" fill="#000000" />
+          <circle cx="340" cy="24" r="10" fill="#000000" />
         </mask>
         <filter id={`${id}-glow`} x="-100%" y="-100%" width="300%" height="300%">
-          <feGaussianBlur stdDeviation="1.8" result="b" />
+          <feGaussianBlur stdDeviation="1.6" result="b" />
           <feMerge>
             <feMergeNode in="b" />
             <feMergeNode in="b" />
@@ -401,17 +366,22 @@ export function VehicleScene({ kind, className = '' }: { kind: SceneKind; classN
         <filter id={`${id}-soft`} x="-20%" y="-200%" width="140%" height="500%">
           <feGaussianBlur stdDeviation="6" />
         </filter>
-        <filter id={`${id}-streak`} x="-200%" y="-20%" width="500%" height="140%">
-          <feGaussianBlur stdDeviation="2 4" />
+        <filter id={`${id}-blur`} x="-10%" y="-10%" width="120%" height="120%">
+          <feGaussianBlur stdDeviation="1.2" />
         </filter>
       </defs>
 
       <Backdrop id={id} />
-      {/* the vehicle fills the frame like the reference; scaled about the road centre */}
-      <g transform={`translate(200 ${GROUND}) scale(${SCALE[kind]}) translate(-200 -${GROUND})`}>
-        <RoadLight id={id} xs={lights} />
-        <ellipse cx="200" cy={GROUND} rx={half + 8} ry="3.5" fill="#000000" opacity="0.55" />
-        <g className="scene-body">
+      <Beam id={id} x={lamp[0]} y={lamp[1]} />
+
+      {/* wet-road reflection: the vehicle mirrored about the ground line, blurred and fading */}
+      <g mask={`url(#${id}-reflect)`} style={{ opacity: 'var(--scene-reflect-a)' }}>
+        <use href={`#${id}-vehicle`} transform={`translate(0 ${GROUND * 2}) scale(1 -1)`} filter={`url(#${id}-blur)`} />
+      </g>
+      <ellipse cx={(span[0] + span[1]) / 2} cy={GROUND} rx={(span[1] - span[0]) / 2} ry="3" fill="#000000" opacity="0.5" />
+
+      <g className="scene-body">
+        <g id={`${id}-vehicle`}>
           {kind === 'sedan' && <Sedan id={id} />}
           {kind === 'van' && <Van id={id} />}
           {kind === 'highvan' && <Van id={id} highRoof />}

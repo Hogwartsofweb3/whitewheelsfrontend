@@ -38,6 +38,7 @@ html.dark {
   --scene-moon-a: 1;
   --scene-night-a: 1;
   --scene-beam-a: 0.7;
+  --scene-reflect-a: 0.55;
   /* Chat bubbles: outgoing is a deep brand amber, incoming a raised surface. */
   --bubble-out: 92 64 6;
   --bubble-out-fg: 255 248 235;
@@ -77,6 +78,7 @@ html.light {
   --scene-moon-a: 0;
   --scene-night-a: 0;
   --scene-beam-a: 0.3;
+  --scene-reflect-a: 0.35;
   --bubble-out: 255 233 186;
   --bubble-out-fg: 33 26 8;
   --bubble-in: 255 255 255;
@@ -151,27 +153,36 @@ body {
   animation: shimmer 1.5s infinite;
 }
 
-/* ─── Fleet card scenes: vehicle "pulls up" on hover ─────────────────────── */
-.scene-body { transform-box: view-box; transform-origin: 200px 150px; transition: transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1); }
+/* ─── Fleet card scenes: "driving" on hover ─────────────────────────────── */
+.scene-wheel { transform-box: fill-box; transform-origin: center; }
+.scene-road-dash { stroke-dasharray: 18 14; }
+.scene-city, .scene-city-far { transition: transform 1.6s cubic-bezier(0.2, 0.6, 0.2, 1); }
+.scene-body { transition: transform 0.6s ease; }
 .scene-beam { transition: filter 0.4s ease; }
 .scene-fog { animation: scene-fog 14s ease-in-out infinite alternate; }
 .scene-fog-slow { animation: scene-fog 22s ease-in-out infinite alternate-reverse; }
-/* keeps the edge light from vanishing on its own when the blur is clipped */
-.scene-rim { opacity: 0.95; }
 
-.group:hover .scene-body { transform: scale(1.06); }
+.group:hover .scene-wheel { animation: scene-spin 0.45s linear infinite; }
+.group:hover .scene-road-dash { animation: scene-road 0.35s linear infinite; }
+.group:hover .scene-city { transform: translateX(-10px); }
+.group:hover .scene-city-far { transform: translateX(-4px); }
+.group:hover .scene-body { animation: scene-bob 0.32s ease-in-out infinite alternate; }
+.group:hover .scene-beam { filter: brightness(1.6); }
 /* CSS filter replaces the SVG glow, so the hover glow is a stronger drop-shadow */
-.group:hover .scene-lamp { filter: drop-shadow(0 0 2px #FFF7E3) drop-shadow(0 0 5px #FFF7E3); }
-.group:hover .scene-beam { filter: brightness(1.8); }
+.group:hover .scene-lamp { filter: drop-shadow(0 0 2px currentColor) drop-shadow(0 0 4px #FFF7E3); }
 
+@keyframes scene-spin { to { transform: rotate(360deg); } }
+@keyframes scene-road { to { stroke-dashoffset: 32; } }      /* road streams backwards */
+@keyframes scene-bob { from { transform: translateY(0); } to { transform: translateY(-0.8px); } }
 @keyframes scene-fog { from { transform: translateX(-14px); } to { transform: translateX(14px); } }
 
-/* The 404 page reuses scene-spin for its rolling wheel. */
-@keyframes scene-spin { to { transform: rotate(360deg); } }
-
 @media (prefers-reduced-motion: reduce) {
-  .scene-fog, .scene-fog-slow { animation: none; }
-  .group:hover .scene-body { transform: none; }
+  .scene-fog, .scene-fog-slow,
+  .group:hover .scene-wheel,
+  .group:hover .scene-road-dash,
+  .group:hover .scene-body { animation: none; }
+  .group:hover .scene-city,
+  .group:hover .scene-city-far { transform: none; }
 }
 
 /* ─── 404 page: rolling wheel + streaming road ──────────────────────────── */
