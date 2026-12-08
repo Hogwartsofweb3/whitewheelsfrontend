@@ -206,7 +206,7 @@ export default function LandingPage() {
       <section className="relative flex min-h-[100dvh] w-full flex-col justify-end overflow-hidden pb-16 pt-28 sm:pb-24">
         <CabinHeroStage />
 
-        <div className="relative z-10 mx-auto w-full max-w-7xl px-6 lg:px-10">
+        <div className="pointer-events-none relative z-10 mx-auto w-full max-w-7xl px-6 lg:px-10">
           <div className="max-w-4xl space-y-6">
             <h1 className="font-display text-[clamp(3rem,7.2vw,6.25rem)] font-bold leading-[0.94] tracking-[-0.04em] text-[#F8FAFC]">
               Step inside. Ride together.
@@ -217,7 +217,7 @@ export default function LandingPage() {
               delivery across Southwest Nigeria.
             </p>
 
-            <div className="pt-2">
+            <div className="pointer-events-auto pt-2">
               <Link
                 href={isAuthenticated ? '/bookings/new' : '/signup'}
                 className="inline-flex items-center gap-3 rounded-xl bg-gold px-7 py-4 text-base font-semibold text-[#0B1220] transition-colors duration-200 hover:bg-[#ffbe3d]"

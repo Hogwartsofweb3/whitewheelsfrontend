@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { FLEET, type VehicleType } from '@/types/booking';
 import { useBookingStore } from '@/store/booking';
@@ -32,10 +32,66 @@ export function FleetShowroomReal() {
   const [selectedVehicle, setSelectedVehicle] = useState<VehicleType>('car');
   const [viewMode, setViewMode] = useState<ViewMode>('exterior');
   const [groupSize, setGroupSize] = useState<number>(4);
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0, sx: 50, sy: 50 });
+  const [isDragging, setIsDragging] = useState(false);
+  const [flippedAngle, setFlippedAngle] = useState(false);
 
   const stageRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const sheenRef = useRef<HTMLDivElement>(null);
+
+  const motion = useRef({
+    dragging: false,
+    startX: 0,
+    startY: 0,
+    targetRx: 0,
+    targetRy: 0,
+    targetPanX: 0,
+    currRx: 0,
+    currRy: 0,
+    currPanX: 0,
+    sx: 50,
+    sy: 50,
+    accumulatedDragX: 0,
+  });
+
   const currentFleet = FLEET.find((f) => f.type === selectedVehicle) ?? FLEET[0];
+
+  // Smooth 60fps spring-damped 3D perspective & turntable pan on the real vehicle photo
+  useEffect(() => {
+    const prefersReducedMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)'
+    ).matches;
+    if (prefersReducedMotion) return;
+
+    let rafId = 0;
+    const tick = () => {
+      const m = motion.current;
+      const damp = m.dragging ? 0.16 : 0.08;
+      m.currRx += (m.targetRx - m.currRx) * damp;
+      m.currRy += (m.targetRy - m.currRy) * damp;
+      m.currPanX += (m.targetPanX - m.currPanX) * damp;
+
+      if (cardRef.current) {
+        const flipScaleX = flippedAngle ? -1 : 1;
+        cardRef.current.style.transform = `perspective(1100px) translate3d(${m.currPanX.toFixed(
+          2
+        )}px, 0, 0) rotateX(${m.currRx.toFixed(2)}deg) rotateY(${m.currRy.toFixed(
+          2
+        )}deg) scaleX(${flipScaleX}) scale(1.07)`;
+      }
+
+      if (sheenRef.current) {
+        sheenRef.current.style.background = `radial-gradient(circle at ${m.sx.toFixed(
+          1
+        )}% ${m.sy.toFixed(1)}%, rgba(250,172,24,0.18), transparent 55%)`;
+      }
+
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [flippedAngle]);
 
   const handleGroupSizeChange = (size: number) => {
     setGroupSize(size);
@@ -47,6 +103,7 @@ export function FleetShowroomReal() {
 
   const handleSelectVehicle = (type: VehicleType) => {
     setSelectedVehicle(type);
+    setFlippedAngle(false);
     if (type === 'bike') {
       setViewMode('exterior');
       setGroupSize(1);
@@ -75,22 +132,69 @@ export function FleetShowroomReal() {
     router.push('/bookings/new');
   };
 
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    motion.current.dragging = true;
+    motion.current.startX = e.clientX;
+    motion.current.startY = e.clientY;
+    motion.current.accumulatedDragX = 0;
+    setIsDragging(true);
+  };
+
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const el = stageRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
     const px = (e.clientX - rect.left) / rect.width;
     const py = (e.clientY - rect.top) / rect.height;
-    setTilt({
-      rx: (0.5 - py) * 7,
-      ry: (px - 0.5) * 9,
-      sx: px * 100,
-      sy: py * 100,
-    });
+    motion.current.sx = px * 100;
+    motion.current.sy = py * 100;
+
+    if (motion.current.dragging) {
+      const dx = e.clientX - motion.current.startX;
+      const dy = e.clientY - motion.current.startY;
+      motion.current.accumulatedDragX = dx;
+      motion.current.targetRy = Math.max(-18, Math.min(18, dx * 0.09));
+      motion.current.targetRx = Math.max(-8, Math.min(8, -dy * 0.06));
+      motion.current.targetPanX = Math.max(-28, Math.min(28, dx * 0.12));
+
+      // Dragging strongly past 140px smoothly flips to the opposite 3/4 turntable angle
+      if (Math.abs(dx) > 140) {
+        setFlippedAngle((prev) => !prev);
+        motion.current.startX = e.clientX;
+        motion.current.targetRy = 0;
+        motion.current.targetPanX = 0;
+      }
+      return;
+    }
+
+    // Subtle hover parallax
+    motion.current.targetRx = (0.5 - py) * 5;
+    motion.current.targetRy = (px - 0.5) * 7;
+    motion.current.targetPanX = (px - 0.5) * -10;
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (motion.current.dragging) {
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {
+        // ignore
+      }
+      motion.current.dragging = false;
+      motion.current.targetRx = 0;
+      motion.current.targetRy = 0;
+      motion.current.targetPanX = 0;
+      setIsDragging(false);
+    }
   };
 
   const handlePointerLeave = () => {
-    setTilt({ rx: 0, ry: 0, sx: 50, sy: 50 });
+    if (!motion.current.dragging) {
+      motion.current.targetRx = 0;
+      motion.current.targetRy = 0;
+      motion.current.targetPanX = 0;
+    }
   };
 
   const cabinLayout =
@@ -158,41 +262,47 @@ export function FleetShowroomReal() {
         )}
       </div>
 
-      {/* Main Photorealistic 3D-Perspective Stage + Interactive Controls */}
+      {/* Main Photorealistic Interactive Stage + Controls */}
       <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
         <div className="min-w-0 lg:col-span-8">
           {viewMode === 'exterior' || !cabinLayout ? (
             <div
               ref={stageRef}
+              onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerUp}
               onPointerLeave={handlePointerLeave}
-              className="group relative aspect-[16/9] w-full overflow-hidden rounded-2xl border border-border bg-[#0B1220]"
-              style={{ perspective: '1200px' }}
+              className={`group relative aspect-[16/9] w-full select-none overflow-hidden rounded-2xl border border-border bg-[#0B1220] ${
+                isDragging ? 'cursor-grabbing' : 'cursor-grab'
+              }`}
             >
               <div
-                className="h-full w-full transition-transform duration-200 ease-out will-change-transform"
-                style={{
-                  transform: `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) scale(1.03)`,
-                }}
+                ref={cardRef}
+                className="h-full w-full will-change-transform"
               >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   key={selectedVehicle}
                   src={VEHICLE_IMAGES[selectedVehicle]}
                   alt={currentFleet.name}
                   loading="eager"
                   decoding="async"
+                  draggable={false}
                   className="h-full w-full object-cover"
                 />
               </div>
 
-              {/* Dynamic studio light sheen following pointer */}
+              {/* Dynamic studio light sheen following drag/pointer */}
               <div
+                ref={sheenRef}
                 className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-200 group-hover:opacity-100"
-                style={{
-                  background: `radial-gradient(circle at ${tilt.sx}% ${tilt.sy}%, rgba(250,172,24,0.14), transparent 55%)`,
-                }}
                 aria-hidden="true"
               />
+
+              <p className="pointer-events-none absolute bottom-4 left-5 text-sm text-[#E2E8F0]/80">
+                Drag left or right to rotate vehicle view
+              </p>
             </div>
           ) : (
             /* Interactive Architectural Cabin Seat Layout */
@@ -211,17 +321,14 @@ export function FleetShowroomReal() {
                 </span>
               </div>
 
-              {/* Cabin Chassis Blueprint */}
               <div className="my-6 overflow-x-auto">
                 <div className="mx-auto flex min-w-[440px] items-center gap-4 rounded-3xl border border-border bg-surface-raised/60 px-6 py-6">
-                  {/* Driver Seat */}
                   <div className="flex flex-col items-center justify-center border-r border-border pr-5">
                     <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface text-xs font-semibold text-gray-400">
                       Driver
                     </div>
                   </div>
 
-                  {/* Passenger Seat Columns */}
                   <div className="flex flex-1 items-center justify-around gap-3">
                     {(() => {
                       let seatCounter = 0;
