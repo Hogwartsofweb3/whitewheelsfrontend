@@ -95,6 +95,12 @@ export default function LandingPage() {
             >
               Escrow courier
             </a>
+            <Link
+              href="/contact"
+              className={`text-sm font-medium transition-colors duration-200 ${navTextClass}`}
+            >
+              Contact
+            </Link>
           </nav>
 
           <div className="hidden items-center gap-5 md:flex">
@@ -164,6 +170,13 @@ export default function LandingPage() {
               >
                 Escrow courier
               </a>
+              <Link
+                href="/contact"
+                onClick={() => setMobileMenuOpen(false)}
+                className="text-base font-medium text-white"
+              >
+                Contact
+              </Link>
               <div className="flex flex-col gap-3 border-t border-border pt-5">
                 <Link
                   href={isAuthenticated ? '/dashboard' : '/signup'}
@@ -391,9 +404,15 @@ export default function LandingPage() {
             showWordmark
             wordmarkClassName="text-lg font-bold text-white"
           />
-          <p className="text-sm text-gray-400">
-            © 2026 White Wheels (Transports). Southwest Nigeria fleet operations.
-          </p>
+          <div className="flex flex-wrap items-center gap-6 text-sm text-gray-400">
+            <a href="#fleet" className="transition-colors duration-200 hover:text-white">
+              Fleet
+            </a>
+            <Link href="/contact" className="transition-colors duration-200 hover:text-white">
+              Contact
+            </Link>
+            <span>© 2026 White Wheels (Transports). Southwest Nigeria fleet operations.</span>
+          </div>
         </div>
       </footer>
     </div>
